@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Appearance } from "@/components/appearance";
+import { ChannelActions } from "@/components/channel-actions";
+import { Player } from "@/components/player";
 import { Pairing } from "@/components/pairing";
-import { Sound } from "@/components/sound";
-import { Source } from "@/components/source";
 import { StatusBar } from "@/components/status-bar";
 import { TitleBar } from "@/components/title-bar";
-import { Transport } from "@/components/transport";
 import { invoke, useRelay, type AudioApp } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 
@@ -27,10 +26,11 @@ export function App() {
         {settingsOpen ? <div className="page-enter"><Appearance onDone={() => setSettingsOpen(false)} /></div> : state && !paired ? (
           <div className="page-enter"><Pairing serverUrl={state.settings.serverUrl} onPair={(url, code) => call("pair", { url, code })} /></div>
         ) : state && (
-          <main className="page-enter">
-            <Transport state={state} onToggle={() => void call(state.streaming ? "stop" : "start")} onLeave={() => void call("leave")} onUnpair={() => void call("unpair")} />
-            <Source state={state} apps={apps} onReload={loadApps} onSelect={(selection) => void call("set_selection", { selection })} onMute={(on) => void call("set_mute_local", { on })} />
-            <Sound volume={state.settings.volume} bitrate={state.settings.bitrate} onChange={(volume, bitrate) => call("set_audio", { volume, bitrate })} />
+          <main className="page-enter p-3">
+            <Player state={state} apps={apps} onReload={loadApps} onSelect={(selection) => void call("set_selection", { selection })}
+              onToggle={() => void call(state.streaming ? "stop" : "start")} onMute={(on) => void call("set_mute_local", { on })}
+              onAudio={(volume, bitrate) => call("set_audio", { volume, bitrate })} />
+            <ChannelActions inChannel={!!state.link.bot.channel} onLeave={() => void call("leave")} onUnpair={() => void call("unpair")} />
           </main>
         )}
       </div>

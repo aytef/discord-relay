@@ -13,15 +13,18 @@ Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse 
 | `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
 | `PROTOCOL.md` | Protokoll zwischen App und Bot |
 
-Gedacht für **einen** Benutzer: Nur `DISCORD_OWNER_ID` darf den Bot steuern, und es ist immer genau ein Gerät gekoppelt.
+Gedacht für **einen** Benutzer: Nur `DISCORD_OWNER_ID` darf den Bot steuern, und es ist immer genau ein Gerät gekoppelt. Der Bot läuft auf **beliebig vielen
+Servern**: Er kommt dorthin, wo du gerade im Sprachkanal bist, und folgt dir beim Wechsel, auch auf einen anderen Server.
 
 ## 1. Discord-Anwendung anlegen
 
 1. <https://discord.com/developers/applications> → **New Application** → Seite **Bot** → **Reset Token**. Den Token nur in `.env` eintragen.
-   „Privileged Gateway Intents“ werden **nicht** gebraucht. „Public Bot“ ausschalten (dann kann nur du ihn einladen).
+   „Privileged Gateway Intents“ werden **nicht** gebraucht. „Public Bot“ ausschalten (dann kann nur du ihn einladen, auf jeden Server, auf dem du die nötigen Rechte hast).
 2. Einladen (deine Application-ID einsetzen). Rechte: Kanal sehen, Verbinden, Sprechen:
    `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot%20applications.commands&permissions=3146752`
-3. In Discord den Entwicklermodus einschalten und **Server-ID** und **deine Benutzer-ID** kopieren.
+   Für jeden weiteren Server denselben Link erneut öffnen (der Bot gibt ihn beim Start auch im Log aus).
+   Einladen kann nur, wer auf dem Server „Server verwalten“ darf.
+3. In Discord den Entwicklermodus einschalten und **deine Benutzer-ID** kopieren.
 
 ## 2. Bot auf dem VPS
 
@@ -31,7 +34,13 @@ Gedacht für **einen** Benutzer: Nur `DISCORD_OWNER_ID` darf den Bot steuern, un
     curl http://127.0.0.1:8790/health          # ok
 
 Danach in Discord: Sprachkanal betreten → **`/test`**. Hörst du zwei Töne, stehen Verbindung und Verschlüsselung.
-Weitere Befehle: `/join`, `/leave`, `/pair`, `/unpair`, `/status` (Antworten sieht nur du).
+Weitere Befehle auf dem Server: `/join`, `/leave`, `/status`. **In der Direktnachricht an den Bot:** `/pair`, `/unpair` (auch `/status`).
+Die DM öffnest du per Klick auf den Bot in der Mitgliederliste; dafür müssen Direktnachrichten von Servermitgliedern erlaubt sein. Globale Befehle zeigt
+Discord manchmal erst nach einem Neuladen (Strg+R). Antworten sieht nur du.
+
+**Mitkommen:** Solange der Bot in einem Kanal ist, folgt er dir, wenn du den Kanal oder den Server wechselst; eine laufende Wiedergabe geht nach dem
+Verbindungsaufbau weiter. Nach `/leave` bleibt er weg, bis du erneut startest oder `/join` ausführst. Gehst du aus dem Sprachkanal oder auf einen Server ohne
+den Bot (oder in einen Kanal, den er nicht betreten darf), bleibt er, wo er ist.
 
 Ohne Docker: `cd bot && bun install && bun src/main.ts`.
 
@@ -84,10 +93,10 @@ Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Star
 
 ## 5. Benutzen
 
-1. In Discord `/pair` → Adresse und Code in der App eingeben (Code: 5 Minuten, einmalig). Der Schlüssel liegt danach in der
+1. Dem Bot per Direktnachricht `/pair` schicken → Adresse und Code in der App eingeben (Code: 5 Minuten, einmalig). Der Schlüssel liegt danach in der
    Windows-Anmeldeinformationsverwaltung.
 2. Tonquelle wählen:
-   - **ein Programm** (samt Unterprozessen; bei Browsern alle Tabs). Die Liste zeigt Programme mit Ton auf dem **Standard-Ausgabegerät**.
+   - **ein Programm** (samt Unterprozessen; bei Browsern alle Tabs). Die Liste zeigt Programme mit Ton auf allen aktiven Ausgabegeräten.
    - **alles außer Discord**: kein Echo. Windows kann nur *ein* Programm ausschließen; Discord im Browser lässt sich so nicht ausnehmen.
    - **gesamter PC-Ton**: samt Discord, das ergibt ein Echo.
 3. Optional **„hier stumm“** (nur bei einem einzelnen Programm): Solange der Bot spielt, stellt die App das Programm im Windows-Lautstärkemixer auf 0,1 %

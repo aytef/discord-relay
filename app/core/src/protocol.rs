@@ -46,7 +46,7 @@ pub enum Incoming {
 pub fn final_reason(code: u16) -> Option<&'static str> {
     match code {
         4000 => Some("App und Bot passen nicht zusammen (Protokoll). Bitte beide aktualisieren."),
-        4001 => Some("Nicht (mehr) gekoppelt oder falscher Code. In Discord /pair ausführen und neu koppeln."),
+        4001 => Some("Nicht (mehr) gekoppelt oder falscher Code. Dem Bot per DM /pair schicken und neu koppeln."),
         4002 => Some("Ein anderes Gerät hat die Verbindung übernommen."),
         _ => None,
     }
