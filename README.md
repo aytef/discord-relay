@@ -68,6 +68,7 @@ Voraussetzungen:
 - Visual Studio Build Tools mit **„Desktopentwicklung mit C++“**
 - **CMake** im PATH (`winget install Kitware.CMake`), für den Opus-Codec. LLVM wird nicht gebraucht.
 - WebView2 (bei Windows 11 vorhanden)
+- [Bun](https://bun.sh) im PATH, für die Oberfläche (`winget install Oven-sh.Bun`)
 
 Dann:
 
@@ -75,6 +76,9 @@ Dann:
     cd app\src-tauri
     cargo tauri build          # Installer: app\target\release\bundle\nsis\
     cargo tauri dev            # zum Entwickeln
+
+Die Oberfläche (`app/ui`: Vite, React, Tailwind, shadcn/ui; Theme aus harnessey) baut Tauri dabei selbst. Wer ohne `cargo tauri` baut oder prüft, führt
+vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein.
 
 Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
 
@@ -94,6 +98,7 @@ Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Star
    nächsten Start zurückgegeben (bleibt doch etwas leise oder stumm: Lautstärkemixer).
 4. Das Fenster hat eine feste Größe und eigene Knöpfe zum Minimieren und Schließen. **Schließen legt die App in den Infobereich**, sie sendet weiter. Dort:
    Linksklick zeigt das Fenster, Rechtsklick das Menü (Fenster anzeigen, Start/Stopp, Kanal verlassen, **Beenden**). Ein zweiter Start holt nur das Fenster hervor.
+   Hell/Dunkel und die Akzentfarbe stellst du über das Reglersymbol in der Titelleiste ein.
    Der Punkt am Symbol zeigt den Stand: **grün** verbunden und im Sprachkanal, **gelb** verbunden ohne Sprachkanal, **rot** keine Verbindung.
 4. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
 
@@ -116,6 +121,6 @@ bevor du fremde Inhalte teilst.
 ## Stand und Grenzen
 
 Geprüft unter Linux: Bot und Relay (Tests), Opus und Taktung, App-Kern gegen den echten Relay und Audio-Player inklusive Neustart des Bots,
-Windows-Code mit Compiler und Linter (Ziel `x86_64-pc-windows-gnu`), Oberfläche mit nachgestellter Tauri-Brücke.
+Windows-Code mit Compiler und Linter (Ziel `x86_64-pc-windows-gnu`), Oberfläche (gebaut, mit der CSP der App) mit nachgestellter Tauri-Brücke.
 In Discord bestätigt: Sprachverbindung (`/test`) und der Betrieb mit der App.
 **Auf Windows noch zu prüfen:** „hier stumm“ (Lautstärke und Klang im Kanal, wie leise es am PC ist, kommt die alte Lautstärke zurück).

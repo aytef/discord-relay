@@ -1,83 +1,12 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" class="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Discord Relay</title>
-  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header data-tauri-drag-region>
-    <h1 data-tauri-drag-region><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="5" width="2.4" height="6" rx="1.2"/><rect x="6.8" y="2" width="2.4" height="12" rx="1.2"/><rect x="11.6" y="4" width="2.4" height="8" rx="1.2"/></svg>relay</h1>
-    <span id="badge" class="badge" data-state="offline" data-tauri-drag-region><i aria-hidden="true"></i><span id="badge-text" data-tauri-drag-region>getrennt</span></span>
-    <div class="window-controls">
-      <button id="minimize" type="button" title="Minimieren" aria-label="Minimieren"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button>
-      <button id="close" type="button" title="In den Infobereich schließen" aria-label="In den Infobereich schließen"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
-    </div>
-  </header>
-  <div class="content">
-  <p id="message" class="message" role="status" hidden></p>
-
-  <section id="pairing" class="pairing" hidden>
-    <h2>koppeln</h2>
-    <p class="hint">In Discord <code>/pair</code> ausführen und den Code hier eingeben.</p>
-    <form id="pair-form">
-      <label for="url">server-adresse</label>
-      <input id="url" type="text" placeholder="wss://musik.example.org/relay" autocomplete="off" spellcheck="false" required />
-      <label for="code">code</label>
-      <input id="code" class="code" type="text" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" maxlength="20" required />
-      <button type="submit" class="primary wide">koppeln</button>
-    </form>
-  </section>
-
-  <main id="main" hidden>
-    <section class="transport">
-      <button id="toggle" type="button" class="play" aria-label="start">
-        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-        <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>
-      </button>
-      <p id="toggle-text" class="state">start</p>
-      <div id="level" class="level" role="meter" aria-label="Pegel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-      <p id="channel" class="hint center"></p>
-    </section>
-
-    <section>
-      <h2><label for="source">tonquelle</label></h2>
-      <div class="row">
-        <div class="select"><select id="source"></select></div>
-        <button id="refresh" type="button" class="square" title="Liste neu laden" aria-label="Liste neu laden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      </div>
-      <p id="source-hint" class="hint"></p>
-      <label class="switch" id="mute-row">
-        <span><b>hier stumm</b><small id="mute-hint">am PC fast unhörbar, im Kanal normal</small></span>
-        <input id="mute" type="checkbox" role="switch" />
-        <i aria-hidden="true"></i>
-      </label>
-    </section>
-
-    <section>
-      <h2>klang</h2>
-      <label class="between" for="volume"><span>lautstärke im kanal</span><output id="volume-out">100 %</output></label>
-      <input id="volume" type="range" min="0" max="150" value="100" />
-      <label for="bitrate">qualität</label>
-      <div class="select"><select id="bitrate">
-        <option value="64">64 kbit/s · sparsam</option>
-        <option value="96">96 kbit/s</option>
-        <option value="128">128 kbit/s · standard</option>
-        <option value="192">192 kbit/s</option>
-      </select></div>
-      <p class="hint">Was im Kanal ankommt, begrenzt auch die Bitrate des Discord-Sprachkanals.</p>
-    </section>
-
-    <footer>
-      <p id="stats" class="stats"></p>
-      <div class="actions">
-        <button id="leave" type="button">kanal verlassen</button>
-        <button id="unpair" type="button">entkoppeln</button>
-      </div>
-    </footer>
-  </main>
-  </div>
-  <script src="main.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

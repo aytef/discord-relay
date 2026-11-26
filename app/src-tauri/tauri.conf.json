@@ -3,11 +3,19 @@
   "productName": "Discord Relay",
   "version": "0.1.0",
   "identifier": "de.aytef.discordrelay",
-  "build": { "frontendDist": "../ui" },
+  "build": {
+    "frontendDist": "../ui/dist",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": { "script": "bun install --frozen-lockfile && bun run build", "cwd": "../ui" },
+    "beforeDevCommand": { "script": "bun install --frozen-lockfile && bun run dev", "cwd": "../ui" }
+  },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Discord Relay", "label": "main", "width": 420, "height": 700, "resizable": false, "maximizable": false, "decorations": false, "shadow": true, "center": true, "theme": "Dark", "backgroundColor": "#0a0a0a" }],
-    "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" }
+    "windows": [{ "title": "Discord Relay", "label": "main", "width": 420, "height": 700, "resizable": false, "maximizable": false, "decorations": false, "shadow": true, "center": true, "backgroundColor": "#0b0c0e" }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
   },
   "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser" } } }
 }

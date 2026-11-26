@@ -3,4 +3,5 @@ data/
 .env
 *.log
 node_modules/
+dist/
 target/
