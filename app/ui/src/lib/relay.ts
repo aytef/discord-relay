@@ -36,9 +36,10 @@ export function useRelay() {
 
   /** Befehl ausführen; `true`, wenn er geklappt hat. Der Fehler bleibt stehen bis zum nächsten Befehl. */
   const call = useCallback(async (command: string, args?: Record<string, unknown>) => {
+    // zuerst leeren: so erscheint auch derselbe Fehler ein zweites Mal
+    setError("");
     try {
       await invoke(command, args);
-      setError("");
       return true;
     } catch (e) {
       setError(String(e));

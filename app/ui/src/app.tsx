@@ -5,6 +5,8 @@ import { Player } from "@/components/player";
 import { Pairing } from "@/components/pairing";
 import { StatusBar } from "@/components/status-bar";
 import { TitleBar } from "@/components/title-bar";
+import { Toaster } from "@/components/ui/toast";
+import { useMessageToast } from "@/lib/messages";
 import { invoke, useRelay, type AudioApp } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 
@@ -17,12 +19,14 @@ export function App() {
 
   const loadApps = useCallback(() => { invoke<AudioApp[]>("list_apps").then(setApps, (e) => setError(String(e))); }, [setError]);
   useEffect(() => { if (paired) loadApps(); }, [paired, loadApps]);
-  const message = error || state?.captureNote || state?.muteNote || state?.link.message;
+  useMessageToast("command", error);
+  useMessageToast("link", state?.link.message);
+  useMessageToast("capture", state?.captureNote);
+  useMessageToast("mute", state?.muteNote);
   return (
     <div className="flex h-full flex-col">
       <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} />
       <div className="content min-h-0 flex-1 overflow-y-auto">
-        {message && <p id="message" role="status" className="border-b border-l-2 border-l-primary bg-accent px-4 py-2 text-[13px] break-words text-accent-foreground select-text">{message}</p>}
         {settingsOpen ? <div className="page-enter"><Appearance onDone={() => setSettingsOpen(false)} /></div> : state && !paired ? (
           <div className="page-enter"><Pairing serverUrl={state.settings.serverUrl} onPair={(url, code) => call("pair", { url, code })} /></div>
         ) : state && (
@@ -35,6 +39,7 @@ export function App() {
         )}
       </div>
       <StatusBar link={state?.link} />
+      <Toaster />
     </div>
   );
 }
