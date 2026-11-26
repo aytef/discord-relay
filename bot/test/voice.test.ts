@@ -98,7 +98,7 @@ describe("Befehle eintragen", () => {
 describe("Befehlsaufteilung", () => {
   const contexts = (list: typeof globalCommands) => Object.fromEntries(list.map((c) => [c.name, [...(c.contexts ?? [])].sort()]));
   test("koppeln nur per DM, Sprachbefehle nur auf Servern, kein Name doppelt", () => {
-    expect(contexts(globalCommands)).toEqual({ pair: [InteractionContextType.BotDM], unpair: [InteractionContextType.BotDM], status: [InteractionContextType.Guild, InteractionContextType.BotDM] });
+    expect(contexts(globalCommands)).toEqual({ relay: [InteractionContextType.BotDM], pair: [InteractionContextType.BotDM], unpair: [InteractionContextType.BotDM], status: [InteractionContextType.Guild, InteractionContextType.BotDM] });
     expect(Object.values(contexts(guildCommands))).toEqual(Array(3).fill([InteractionContextType.Guild]));
     const names = [...globalCommands, ...guildCommands].map((c) => c.name);
     expect(new Set(names).size).toBe(names.length);

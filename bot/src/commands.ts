@@ -8,6 +8,7 @@ const { Guild, BotDM } = InteractionContextType;
 
 /** Koppeln nur per DM: der Code taucht so nie auf einem Server auf. */
 export const globalCommands = [
+  build("relay", "Status der App mit Knöpfen zum Koppeln und Entkoppeln", BotDM),
   build("pair", "Einmalcode, um die Companion-App zu koppeln", BotDM),
   build("unpair", "Gekoppelte App abmelden", BotDM),
   build("status", "Zustand anzeigen", BotDM, Guild),
@@ -17,7 +18,7 @@ export const guildCommands = [
   build("leave", "Verlässt den Sprachkanal", Guild),
   build("test", "Spielt einen kurzen Testton", Guild),
 ];
-export const DM_ONLY: ReadonlySet<string> = new Set(["pair", "unpair"]);
+export const DM_ONLY: ReadonlySet<string> = new Set(["relay", "pair", "unpair"]);
 /** Kennung für die globalen Befehle beim Eintragen (Server-Kennungen sind reine Zahlen). */
 export const GLOBAL = "global";
 

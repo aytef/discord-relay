@@ -1,8 +1,8 @@
 import { generateDependencyReport } from "@discordjs/voice";
-import { Client, Events, GatewayIntentBits, MessageFlags, type VoiceBasedChannel } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, type ButtonInteraction, type VoiceBasedChannel } from "discord.js";
 import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./commands.ts";
 import { loadConfig } from "./config.ts";
-import { pairingEmbed } from "./embeds.ts";
+import { BUTTON, pairedEmbed, pairingEmbed, relayPanel, unpairedEmbed } from "./embeds.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createRelay } from "./relay.ts";
 import { testTone } from "./tone.ts";
@@ -21,7 +21,20 @@ async function ownerChannel(): Promise<VoiceBasedChannel | null> {
   return null;
 }
 const sink = createDiscordSink(ownerChannel);
-const relay = createRelay({ pairing, sink, host: config.host, port: config.port });
+const relay = createRelay({
+  pairing, sink, host: config.host, port: config.port,
+  onPaired: () => void client.users.send(config.ownerId, { embeds: [pairedEmbed(Date.now())] }).catch((e) => console.error(`Bestätigung per DM nicht möglich: ${(e as Error).message}`)),
+});
+
+const newPairing = () => ({ embeds: [pairingEmbed(pairing.createCode(), Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral } as const);
+const panel = () => relayPanel({ ...sink.status(), paired: pairing.paired, connected: relay.connected(), sending: sink.busy() }, Date.now());
+/** Abmelden und sagen, ob es etwas abzumelden gab. */
+const unpair = () => {
+  const was = pairing.paired;
+  pairing.revoke();
+  relay.disconnect();
+  return { embeds: [unpairedEmbed(was)], flags: MessageFlags.Ephemeral } as const;
+};
 
 const invite = (id: string) => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=3146752`;
 const register = createRegistrar(
@@ -41,7 +54,21 @@ client.on(Events.VoiceStateUpdate, (before, after) => {
 });
 client.on(Events.Error, (e) => console.error(`Discord: ${e.message}`));
 
+/** Die Knöpfe unter /relay. */
+async function onButton(i: ButtonInteraction) {
+  if (i.user.id !== config.ownerId) return void (await i.reply({ content: "Dieser Bot gehört jemand anderem.", flags: MessageFlags.Ephemeral }));
+  if (i.inGuild()) return void (await i.reply({ content: "Das geht nur in der Direktnachricht an mich.", flags: MessageFlags.Ephemeral }));
+  if (i.customId === BUTTON.pair) await i.reply(newPairing());
+  else if (i.customId === BUTTON.refresh) await i.update(panel());
+  else if (i.customId === BUTTON.unpair) {
+    const result = unpair();
+    await i.update(panel()); // das Panel zeigt gleich den neuen Stand
+    await i.followUp(result);
+  }
+}
+
 client.on(Events.InteractionCreate, async (i) => {
+  if (i.isButton()) return void onButton(i).catch((e) => console.error(`Knopf ${i.customId}: ${(e as Error).message}`));
   if (!i.isChatInputCommand()) return;
   const reply = (content: string) => i.deferred ? i.editReply(content) : i.reply({ content, flags: MessageFlags.Ephemeral });
   // nur der Besitzer: wer koppeln darf, darf in dessen Namen Ton senden
@@ -49,11 +76,9 @@ client.on(Events.InteractionCreate, async (i) => {
   // zusätzlich zur Beschränkung beim Eintragen: Discord zeigt alte Befehle noch eine Weile an
   if (DM_ONLY.has(i.commandName) && i.inGuild()) return void reply("Das geht nur in der Direktnachricht an mich.");
   try {
-    if (i.commandName === "pair") {
-      const code = pairing.createCode();
-      return void (await i.reply({ embeds: [pairingEmbed(code, Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral }));
-    }
-    if (i.commandName === "unpair") { pairing.revoke(); relay.disconnect(); return void reply("Abgemeldet. Zum erneuten Koppeln: /pair"); }
+    if (i.commandName === "relay") return void (await i.reply({ ...panel(), flags: MessageFlags.Ephemeral }));
+    if (i.commandName === "pair") return void (await i.reply(newPairing()));
+    if (i.commandName === "unpair") return void (await i.reply(unpair()));
     if (i.commandName === "leave") { sink.leave(); return void reply("Bin raus."); }
     if (i.commandName === "status") {
       const s = sink.status();

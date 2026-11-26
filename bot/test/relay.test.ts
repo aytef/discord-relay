@@ -120,3 +120,17 @@ test("Relay: Flut und übergroße Nachrichten werden begrenzt", async () => {
   assert.equal(a.closed(), 1009);
   assert.equal(r.log.at(-1), "stop");
 });
+
+test("Relay: meldet das Koppeln genau einmal, nicht beim Wiederverbinden oder falschem Code", async () => {
+  let paired = 0;
+  const r = await rig({ onPaired: () => { paired++; throw new Error("DM gesperrt"); } });
+  assert.equal(r.relay.connected(), false);
+  await r.connect({ type: "pair", version: 1, code: "FALSCH00" });
+  assert.deepEqual([paired, r.relay.connected()], [0, false]);
+  const a = await r.connect({ type: "pair", version: 1, code: r.pairing.createCode() });
+  assert.deepEqual([paired, r.relay.connected(), a.closed()], [1, true, null]); // ein Fehler dort stört die App nicht
+  await r.connect(hello(a.inbox[0].token));
+  assert.equal(paired, 1);
+  r.relay.disconnect();
+  assert.equal(r.relay.connected(), false);
+});

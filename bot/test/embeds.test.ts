@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pairingEmbed } from "../src/embeds.ts";
+import { BUTTON, pairedEmbed, pairingEmbed, relayPanel, unpairedEmbed } from "../src/embeds.ts";
 
 test("Kopplungs-Embed: Code und Adresse kopierbar, Ablauf als Discord-Zeitstempel", () => {
   const embed = pairingEmbed("ABCD-2345", 1_800_000_300_500, "wss://musik.example.org/relay").toJSON();
@@ -11,4 +11,26 @@ test("Kopplungs-Embed: Code und Adresse kopierbar, Ablauf als Discord-Zeitstempe
 
 test("ohne PUBLIC_URL fehlt das Adressfeld (Discord lehnt leere Felder ab)", () => {
   expect(pairingEmbed("ABCD-2345", 0, "").toJSON().fields?.map((f) => f.name)).toEqual(["Code", "Gültig"]);
+});
+
+const state = { paired: true, connected: true, sending: false, channel: null, buffered: 6, dropped: 1, underruns: 2 };
+const buttons = (p: ReturnType<typeof relayPanel>) => p.components[0]!.toJSON().components.map((c: any) => [c.custom_id, c.label, !!c.disabled]);
+
+test("Panel: Farbe nach Zustand, Messwerte nur beim Senden", () => {
+  const color = (s: Partial<typeof state>) => relayPanel({ ...state, ...s }, 0).embeds[0]!.toJSON().color;
+  expect([color({}), color({ connected: false }), color({ paired: false, connected: false })]).toEqual([0x22c55e, 0xfacc15, 0xef4444]);
+  const names = (s: Partial<typeof state>) => relayPanel({ ...state, ...s }, 0).embeds[0]!.toJSON().fields!.map((f) => f.name);
+  expect(names({})).toEqual(["Gekoppelt", "App verbunden", "Sendet", "Sprachkanal"]);
+  expect(names({ sending: true })).toContain("Puffer");
+});
+
+test("Panel: Entkoppeln nur, wenn etwas gekoppelt ist", () => {
+  expect(buttons(relayPanel(state, 0))).toEqual([[BUTTON.pair, "Neu koppeln", false], [BUTTON.unpair, "Entkoppeln", false], [BUTTON.refresh, "Aktualisieren", false]]);
+  expect(buttons(relayPanel({ ...state, paired: false }, 0))[1]).toEqual([BUTTON.unpair, "Entkoppeln", true]);
+});
+
+test("Entkoppeln und Bestätigung als Embed", () => {
+  expect(unpairedEmbed(true).toJSON().title).toBe("App entkoppelt");
+  expect(unpairedEmbed(false).toJSON().title).toBe("Keine App gekoppelt");
+  expect(pairedEmbed(0).toJSON().title).toBe("App erfolgreich gekoppelt");
 });

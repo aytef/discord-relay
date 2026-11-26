@@ -10,7 +10,10 @@ const AUTH_TIMEOUT_MS = 5000;
 const MAX_UNAUTHENTICATED = 5;
 export const CLOSE = { protocol: 4000, unauthorized: 4001, replaced: 4002, timeout: 4003 } as const;
 
-export type RelayOptions = { pairing: Pairing; sink: VoiceSink; host?: string; port?: number; statusEveryMs?: number; authTimeoutMs?: number; pingEveryMs?: number };
+export type RelayOptions = { pairing: Pairing; sink: VoiceSink; host?: string; port?: number; statusEveryMs?: number; authTimeoutMs?: number; pingEveryMs?: number;
+  /** Eine App hat gerade ihren Kopplungscode eingelöst. */
+  onPaired?: () => void;
+};
 
 type Client = {
   authed: boolean; gone: boolean; alive: boolean; windowStart: number; inWindow: number;
@@ -19,7 +22,7 @@ type Client = {
 };
 type Socket = ServerWebSocket<Client>;
 
-export function createRelay(o: RelayOptions): { server: Server<Client>; port: number; disconnect: () => void; close: () => void } {
+export function createRelay(o: RelayOptions): { server: Server<Client>; port: number; connected: () => boolean; disconnect: () => void; close: () => void } {
   let active: Socket | null = null;
   let streaming = false;
   let pending = 0; // Verbindungen ohne Anmeldung
@@ -30,11 +33,13 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
   const deny = (ws: Socket, code: number, reason: string) => { send(ws, { type: "error", code: reason }); ws.close(code, reason); };
 
   function authenticate(ws: Socket, msg: any) {
+    let fresh = false;
     if (msg?.version !== PROTOCOL) return deny(ws, CLOSE.protocol, "version");
     if (msg.type === "pair" && typeof msg.code === "string") {
       const token = o.pairing.redeem(msg.code);
       if (!token) return deny(ws, CLOSE.unauthorized, "bad_code");
       send(ws, { type: "paired", token });
+      fresh = true;
     } else if (!(msg.type === "hello" && typeof msg.token === "string" && o.pairing.verify(msg.token))) {
       return deny(ws, CLOSE.unauthorized, "unauthorized");
     }
@@ -46,6 +51,8 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
     active = ws;
     if (previous && previous !== ws) { stopStream(); deny(previous, CLOSE.replaced, "replaced"); }
     send(ws, { ...status(), type: "ready" });
+    // nur beim Einlösen eines Codes, nicht bei jedem Wiederverbinden; ein Fehler dort darf die App nicht stören
+    if (fresh) try { o.onPaired?.(); } catch (e) { console.error(e); }
   }
 
   async function command(ws: Socket, msg: any) {
@@ -120,5 +127,5 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
   const ticker = setInterval(() => { if (active) send(active, status()); }, o.statusEveryMs ?? 2000);
   /** Gerät abmelden, z. B. nach /unpair. */
   const disconnect = () => { const ws = active; if (!ws) return; active = null; stopStream(); deny(ws, CLOSE.unauthorized, "unauthorized"); };
-  return { server, port: server.port!, disconnect, close: () => { clearInterval(ticker); stopStream(); active = null; server.stop(true); } };
+  return { server, port: server.port!, connected: () => active !== null, disconnect, close: () => { clearInterval(ticker); stopStream(); active = null; server.stop(true); } };
 }
