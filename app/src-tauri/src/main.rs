@@ -11,6 +11,8 @@ mod capture;
 #[cfg(windows)]
 mod engine;
 #[cfg(windows)]
+mod mixer;
+#[cfg(windows)]
 mod secret;
 #[cfg(windows)]
 mod settings;
@@ -68,6 +70,11 @@ mod ui {
         engine.lock().unwrap().set_audio(volume, bitrate)
     }
 
+    #[tauri::command]
+    fn set_mute_local(engine: Shared, on: bool) -> Result<(), String> {
+        engine.lock().unwrap().set_mute_local(on)
+    }
+
     pub fn run() {
         tauri::Builder::default()
             .setup(|app| {
@@ -88,10 +95,19 @@ mod ui {
                 stop,
                 leave,
                 set_selection,
-                set_audio
+                set_audio,
+                set_mute_local
             ])
-            .run(tauri::generate_context!())
-            .expect("Discord Relay konnte nicht starten");
+            .build(tauri::generate_context!())
+            .expect("Discord Relay konnte nicht starten")
+            .run(|app, event| {
+                // wichtig: Stummschaltungen zurückgeben, bevor das Programm endet
+                if let tauri::RunEvent::Exit = event {
+                    if let Some(engine) = app.try_state::<Mutex<Engine>>() {
+                        engine.lock().unwrap().shutdown();
+                    }
+                }
+            });
     }
 }
 

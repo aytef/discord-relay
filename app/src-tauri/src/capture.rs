@@ -17,7 +17,7 @@ use wasapi::{
 const DISCORD: [&str; 3] = ["Discord.exe", "DiscordPTB.exe", "DiscordCanary.exe"];
 const RECHECK: Duration = Duration::from_secs(2);
 
-fn processes(system: &mut System) -> HashMap<u32, Process> {
+pub fn processes(system: &mut System) -> HashMap<u32, Process> {
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     system
         .processes()
@@ -77,7 +77,7 @@ pub fn list_apps() -> Result<Vec<App>, String> {
 }
 
 /// Welchen Prozess aufnehmen bzw. ausschließen? `None`: das gewählte Programm läuft gerade nicht.
-fn resolve(selection: &Selection, table: &HashMap<u32, Process>) -> Option<(u32, bool)> {
+pub fn resolve(selection: &Selection, table: &HashMap<u32, Process>) -> Option<(u32, bool)> {
     match selection {
         Selection::App { name, pid } => match table.get(pid) {
             Some(p) if p.name.eq_ignore_ascii_case(name) => Some((*pid, true)),

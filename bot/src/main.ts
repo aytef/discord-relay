@@ -24,10 +24,22 @@ const commands = [
 ].map(([name, description]) => new SlashCommandBuilder().setName(name!).setDescription(description!)
   .setContexts(InteractionContextType.Guild).setIntegrationTypes(ApplicationIntegrationType.GuildInstall).toJSON());
 
-client.once(Events.ClientReady, async (c) => {
-  await c.application.commands.set(commands, config.guildId);
-  console.log(`Angemeldet als ${c.user.tag}; Befehle für den Server eingetragen.`);
+client.once(Events.ClientReady, (c) => {
+  console.log(`Angemeldet als ${c.user.tag}.`);
+  // Scheitert das Eintragen, läuft der Bot weiter und versucht es erneut: ein Absturz brächte nur eine Anmeldeschleife
+  const register = async () => {
+    try {
+      await c.application.commands.set(commands, config.guildId);
+      console.log("Slash-Befehle für den Server eingetragen.");
+    } catch (e) {
+      console.error(`Slash-Befehle nicht eingetragen: ${(e as Error).message}\nBot mit diesem Link (neu) einladen, DISCORD_GUILD_ID prüfen:\n` +
+        `https://discord.com/oauth2/authorize?client_id=${c.application.id}&scope=bot%20applications.commands&permissions=3146752\nNächster Versuch in 60 s.`);
+      setTimeout(register, 60_000);
+    }
+  };
+  void register();
 });
+client.on(Events.Error, (e) => console.error(`Discord: ${e.message}`));
 
 client.on(Events.InteractionCreate, async (i) => {
   if (!i.isChatInputCommand() || i.guildId !== config.guildId) return;

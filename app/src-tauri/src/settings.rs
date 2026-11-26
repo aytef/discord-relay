@@ -21,6 +21,8 @@ pub struct Settings {
     /// 1.0 = unverändert.
     pub volume: f32,
     pub bitrate: u32,
+    /// Die gewählte Quelle hier am PC stumm schalten, solange sie gesendet wird.
+    pub mute_local: bool,
 }
 
 impl Default for Settings {
@@ -30,6 +32,7 @@ impl Default for Settings {
             selection: None,
             volume: 1.0,
             bitrate: 128,
+            mute_local: false,
         }
     }
 }

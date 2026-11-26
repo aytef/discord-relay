@@ -6,7 +6,19 @@ let state = null;
 let localError = "";
 let editingVolume = false;
 
-const BADGE = { offline: ["getrennt", ""], connecting: ["verbinde …", "busy"], retrying: ["neuer versuch …", "busy"], online: ["verbunden", "online"] };
+const SEGMENTS = 32;
+const segments = Array.from({ length: SEGMENTS }, () => document.createElement("b"));
+$("level").append(...segments);
+/** Pegel 0…1000 auf einer Dezibel-Skala (-48 dB … 0 dB): leise Stellen bleiben sichtbar. */
+function showLevel(value) {
+  const db = value > 0 ? 20 * Math.log10(value / 1000) : -100;
+  const share = Math.max(0, Math.min(1, (db + 48) / 48));
+  const lit = Math.round(share * SEGMENTS);
+  segments.forEach((s, i) => s.classList.toggle("on", i < lit));
+  $("level").setAttribute("aria-valuenow", String(Math.round(share * 100)));
+}
+
+const BADGE = { offline: "getrennt", connecting: "verbinde …", retrying: "neuer versuch …", online: "verbunden" };
 const HINT = {
   app: "Nur der Ton dieses Programms. Bei Browsern: alle Tabs dieses Browsers.",
   allExceptDiscord: "Alles, was der PC abspielt, außer der Discord-App (kein Echo). Benachrichtigungen sind dabei. Discord im Browser lässt sich so nicht ausschließen.",
@@ -54,21 +66,29 @@ async function loadApps() {
 }
 
 function render() {
-  const { paired, link, streaming, level, settings, captureNote } = state;
+  const { paired, link, streaming, level, settings, captureNote, muteNote } = state;
   // während des ersten Koppelns bleibt das Formular stehen
   $("pairing").hidden = paired;
   $("main").hidden = !paired;
   if (!paired && !$("url").value) $("url").value = settings.serverUrl;
-  const [text, cls] = BADGE[link.state] ?? BADGE.offline;
-  $("badge").textContent = text;
-  $("badge").className = `badge ${cls}`;
-  const message = localError || captureNote || link.message;
+  const text = BADGE[link.state] ?? BADGE.offline;
+  $("badge-text").textContent = text;
+  $("badge").dataset.state = link.state;
+  const message = localError || captureNote || muteNote || link.message;
   $("message").hidden = !message;
   $("message").textContent = message;
-  $("toggle").textContent = streaming ? "stopp" : "start";
   $("toggle").classList.toggle("on", streaming);
+  $("toggle").setAttribute("aria-label", streaming ? "stopp" : "start");
+  $("toggle-text").textContent = streaming ? (link.bot.streaming ? "läuft" : "startet …") : "start";
   $("toggle").disabled = !streaming && !settings.selection;
-  $("level").value = streaming ? level : 0;
+  showLevel(streaming ? level : 0);
+  // stumm schalten lässt sich nur ein einzelnes Programm
+  const single = settings.selection?.kind === "app";
+  $("mute").checked = settings.muteLocal;
+  $("mute").disabled = !single;
+  $("mute-row").classList.toggle("disabled", !single);
+  const muted = single && settings.muteLocal && streaming && link.bot.streaming;
+  $("mute-hint").textContent = !single ? "nur für ein einzelnes Programm" : muted ? "hier gerade stumm. kommt im Kanal nichts an: ausschalten" : "während des Sendens stumm, im Kanal hörbar";
   $("channel").textContent = link.bot.channel ? `${link.bot.streaming ? "spielt in" : "bot ist in"} „${link.bot.channel}“` : streaming ? "verbinde mit deinem sprachkanal …" : "tritt in discord einem sprachkanal bei und drück start.";
   $("stats").textContent = link.bot.streaming ? `puffer ${link.bot.buffered * 20} ms · aussetzer ${link.bot.underruns} · verworfen ${link.bot.dropped}` : "";
   $("leave").disabled = !link.bot.channel;
@@ -104,6 +124,7 @@ const audio = () => call("set_audio", { volume: Number($("volume").value) / 100,
 $("volume").addEventListener("input", () => { editingVolume = true; $("volume-out").textContent = `${$("volume").value} %`; audio(); });
 $("volume").addEventListener("change", () => { editingVolume = false; });
 $("bitrate").addEventListener("change", audio);
+$("mute").addEventListener("change", () => call("set_mute_local", { on: $("mute").checked }));
 $("leave").addEventListener("click", () => call("leave"));
 $("unpair").addEventListener("click", () => { if (confirm("App entkoppeln? Zum erneuten Koppeln brauchst du einen neuen Code aus /pair.")) call("unpair"); });
 

@@ -1,5 +1,6 @@
 //! Hält Verbindung und Aufnahme zusammen. Die Oberfläche fragt den Stand regelmäßig ab.
 use crate::capture::{self, Shared};
+use crate::mixer::{MuteThread, Wish};
 use crate::secret;
 use crate::settings::{Selection, Settings, SettingsFile};
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
@@ -31,6 +32,9 @@ pub struct Engine {
     link: Arc<Mutex<Link>>,
     connection: Option<Connection>,
     capture: Shared,
+    mute_local: Arc<AtomicBool>,
+    mute_note: Arc<Mutex<String>>,
+    mute: MuteThread,
     /// zwischengespeichert: die Oberfläche fragt oft, der Windows-Tresor soll das nicht jedes Mal sehen
     paired: Arc<AtomicBool>,
     /// zählt Verbindungen: Meldungen einer ersetzten dürfen die neue nicht überschreiben
@@ -46,6 +50,7 @@ pub struct Snapshot {
     streaming: bool,
     level: u32,
     capture_note: String,
+    mute_note: String,
 }
 
 impl Engine {
@@ -63,10 +68,43 @@ impl Engine {
             state: "offline",
             ..Default::default()
         }));
+        let mute_local = Arc::new(AtomicBool::new(settings.mute_local));
+        let mute_note = Arc::new(Mutex::new(String::new()));
+        let mute = {
+            let (wanted, switch, link, selection) = (
+                mute_local.clone(),
+                capture.switch.clone(),
+                link.clone(),
+                capture.selection.clone(),
+            );
+            let current = move || {
+                // stumm nur, solange der Bot wirklich spielt: bei Stopp oder Abbruch ist der Ton hier sofort wieder da
+                if !wanted.load(Ordering::Relaxed) || !switch.running() {
+                    return None;
+                }
+                let playing = link
+                    .lock()
+                    .map(|l| l.state == "online" && l.bot.streaming)
+                    .unwrap_or(false);
+                let chosen = selection.lock().ok()?.clone();
+                // nur ein einzelnes Programm: „alles …“ stumm zu schalten ergäbe keinen Sinn
+                chosen.filter(|s| playing && matches!(s, Selection::App { .. }))
+            };
+            MuteThread::start(
+                file.0.with_file_name("muted.json"),
+                Wish {
+                    current: Box::new(current),
+                    note: mute_note.clone(),
+                },
+            )
+        };
         let paired = Arc::new(AtomicBool::new(
             !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some(),
         ));
         Self {
+            mute_local,
+            mute_note,
+            mute,
             paired,
             file,
             settings,
@@ -85,6 +123,7 @@ impl Engine {
             streaming: self.capture.switch.running(),
             level: self.capture.level.load(Ordering::Relaxed),
             capture_note: self.capture.note.lock().unwrap().clone(),
+            mute_note: self.mute_note.lock().unwrap().clone(),
         }
     }
 
@@ -272,6 +311,18 @@ impl Engine {
             .bitrate
             .store(self.settings.bitrate, Ordering::Relaxed);
         self.file.save(&self.settings)
+    }
+
+    pub fn set_mute_local(&mut self, on: bool) -> Result<(), String> {
+        self.mute_local.store(on, Ordering::Relaxed);
+        self.settings.mute_local = on;
+        self.file.save(&self.settings)
+    }
+
+    /// Programmende: Aufnahme beenden und alle Stummschaltungen zurückgeben.
+    pub fn shutdown(&mut self) {
+        self.disconnect();
+        self.mute.shutdown();
     }
 
     /// Hat die Aufnahme von selbst aufgehört, soll auch der Bot still werden.

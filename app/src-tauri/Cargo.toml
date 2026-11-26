@@ -16,5 +16,6 @@ tokio = { version = "1", features = ["sync"] }
 
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.27"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 keyring = { version = "3", features = ["windows-native"] }

@@ -6,7 +6,7 @@
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Discord Relay", "width": 440, "height": 720, "minWidth": 360, "minHeight": 560 }],
+    "windows": [{ "title": "Discord Relay", "width": 440, "height": 820, "minWidth": 360, "minHeight": 560, "theme": "Dark", "backgroundColor": "#0a0a0a" }],
     "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" }
   },
   "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser" } } }
