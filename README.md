@@ -86,11 +86,14 @@ Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Star
    - **ein Programm** (samt Unterprozessen; bei Browsern alle Tabs). Die Liste zeigt Programme mit Ton auf dem **Standard-Ausgabegerät**.
    - **alles außer Discord**: kein Echo. Windows kann nur *ein* Programm ausschließen; Discord im Browser lässt sich so nicht ausnehmen.
    - **gesamter PC-Ton**: samt Discord, das ergibt ein Echo.
-3. Optional **„hier stumm“** (nur bei einem einzelnen Programm): Solange der Bot spielt, ist das Programm im Windows-Lautstärkemixer stumm, damit du es nicht
-   doppelt hörst (am PC und über Discord). Das gilt für das ganze Programm, bei Browsern also für alle Tabs und Fenster (Windows kennt keine Stummschaltung
-   je Fenster). Beim Stoppen, bei Verbindungsabbruch, Quellenwechsel und Beenden kommt der Ton zurück; was du selbst stumm geschaltet hattest, bleibt stumm.
-   Weil Windows sich Stummschaltungen merkt, notiert die App ihre vorher in `muted.json` und holt das Zurückgeben nach einem Absturz beim nächsten Start nach
-   (bleibt doch etwas stumm: Lautstärkemixer). **Nicht offiziell zugesichert:** dass die Aufnahme trotz Stummschaltung Ton liefert; bitte auf deinem PC prüfen.
+3. Optional **„hier stumm“** (nur bei einem einzelnen Programm): Solange der Bot spielt, stellt die App das Programm im Windows-Lautstärkemixer auf 0,1 %
+   (−60 dB, am PC praktisch unhörbar) und verstärkt die Aufnahme um denselben Betrag. Echtes Stummschalten geht nicht, weil dann auch die Aufnahme stumm ist.
+   Das gilt für das ganze Programm, bei Browsern also für alle Tabs und Fenster. Beim Stoppen, bei Verbindungsabbruch, Quellenwechsel und Beenden kommt die
+   alte Lautstärke zurück. Ziehst du den Regler währenddessen selbst hoch, verstärkt die App nicht mehr und lässt deine Einstellung stehen. Eine Sicherung
+   verhindert die Verstärkung, wenn die Aufnahme trotz Absenkung laut bleibt. Die alten Werte stehen vorher in `quiet.json` und werden nach einem Absturz beim
+   nächsten Start zurückgegeben (bleibt doch etwas leise oder stumm: Lautstärkemixer).
+4. Das Fenster hat eine feste Größe und eigene Knöpfe zum Minimieren und Schließen. **Schließen legt die App in den Infobereich**, sie sendet weiter. Dort:
+   Linksklick zeigt das Fenster, Rechtsklick das Menü (Fenster anzeigen, Start/Stopp, Kanal verlassen, **Beenden**). Ein zweiter Start holt nur das Fenster hervor.
 4. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
 
 Verzögerung: Der Bot puffert etwa 120 ms gegen Netzschwankungen (höchstens 500 ms, dann wird Altes verworfen); dazu kommen Netz und Discord.
@@ -114,4 +117,4 @@ bevor du fremde Inhalte teilst.
 Geprüft unter Linux: Bot und Relay (Tests), Opus und Taktung, App-Kern gegen den echten Relay und Audio-Player inklusive Neustart des Bots,
 Windows-Code mit Compiler und Linter (Ziel `x86_64-pc-windows-gnu`), Oberfläche mit nachgestellter Tauri-Brücke.
 In Discord bestätigt: Sprachverbindung (`/test`) und der Betrieb mit der App.
-**Auf Windows noch zu prüfen:** „hier stumm“ (liefert die Aufnahme trotzdem Ton, kommt der Ton danach zurück).
+**Auf Windows noch zu prüfen:** „hier stumm“ (Lautstärke und Klang im Kanal, wie leise es am PC ist, kommt die alte Lautstärke zurück).

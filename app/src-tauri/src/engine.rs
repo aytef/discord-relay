@@ -53,6 +53,14 @@ pub struct Snapshot {
     mute_note: String,
 }
 
+/// Was das Menü im Infobereich anzeigen muss.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrayState {
+    pub streaming: bool,
+    pub can_toggle: bool,
+    pub in_channel: bool,
+}
+
 impl Engine {
     pub fn new(file: SettingsFile) -> Self {
         let settings = file.load();
@@ -61,6 +69,7 @@ impl Engine {
             selection: Arc::new(Mutex::new(settings.selection.clone())),
             volume: Arc::new(AtomicU32::new(settings.volume.to_bits())),
             bitrate: Arc::new(AtomicU32::new(settings.bitrate)),
+            boost: Arc::new(AtomicU32::new(0)),
             level: Arc::new(AtomicU32::new(0)),
             note: Arc::new(Mutex::new(String::new())),
         };
@@ -78,7 +87,7 @@ impl Engine {
                 capture.selection.clone(),
             );
             let current = move || {
-                // stumm nur, solange der Bot wirklich spielt: bei Stopp oder Abbruch ist der Ton hier sofort wieder da
+                // leise nur, solange der Bot wirklich spielt: bei Stopp oder Abbruch ist der Ton hier sofort wieder da
                 if !wanted.load(Ordering::Relaxed) || !switch.running() {
                     return None;
                 }
@@ -87,14 +96,15 @@ impl Engine {
                     .map(|l| l.state == "online" && l.bot.streaming)
                     .unwrap_or(false);
                 let chosen = selection.lock().ok()?.clone();
-                // nur ein einzelnes Programm: „alles …“ stumm zu schalten ergäbe keinen Sinn
+                // nur ein einzelnes Programm: „alles …“ leise zu stellen ergäbe keinen Sinn
                 chosen.filter(|s| playing && matches!(s, Selection::App { .. }))
             };
             MuteThread::start(
-                file.0.with_file_name("muted.json"),
+                file.0.with_file_name("quiet.json"),
                 Wish {
                     current: Box::new(current),
                     note: mute_note.clone(),
+                    boost: capture.boost.clone(),
                 },
             )
         };
@@ -125,6 +135,29 @@ impl Engine {
             capture_note: self.capture.note.lock().unwrap().clone(),
             mute_note: self.mute_note.lock().unwrap().clone(),
         }
+    }
+
+    pub fn tray_state(&self) -> TrayState {
+        let streaming = self.capture.switch.running();
+        TrayState {
+            streaming,
+            can_toggle: streaming
+                || (self.paired.load(Ordering::Relaxed) && self.settings.selection.is_some()),
+            in_channel: self.link.lock().unwrap().bot.channel.is_some(),
+        }
+    }
+
+    /// Start bzw. Stopp aus dem Menü. Ein Fehler landet in der Meldung, die das Fenster zeigt.
+    pub fn toggle(&mut self) -> Result<(), String> {
+        if self.capture.switch.running() {
+            self.stop();
+            return Ok(());
+        }
+        let result = self.start();
+        if let Err(e) = &result {
+            self.link.lock().unwrap().message = e.clone();
+        }
+        result
     }
 
     fn stop_capture(&self) {
@@ -319,7 +352,7 @@ impl Engine {
         self.file.save(&self.settings)
     }
 
-    /// Programmende: Aufnahme beenden und alle Stummschaltungen zurückgeben.
+    /// Programmende: Aufnahme beenden und alle Lautstärken zurückgeben.
     pub fn shutdown(&mut self) {
         self.disconnect();
         self.mute.shutdown();

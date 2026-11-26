@@ -21,7 +21,7 @@ pub struct Settings {
     /// 1.0 = unverändert.
     pub volume: f32,
     pub bitrate: u32,
-    /// Die gewählte Quelle hier am PC stumm schalten, solange sie gesendet wird.
+    /// Die gewählte Quelle hier am PC unhörbar machen, solange sie gesendet wird.
     pub mute_local: bool,
 }
 

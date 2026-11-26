@@ -2,10 +2,10 @@
 use crate::capture::{processes, resolve};
 use crate::settings::Selection;
 use relay_core::apps::root_of;
-use relay_core::mute::{Journal, Mixer, MuteKeeper, Session};
-use std::collections::{BTreeSet, HashMap};
+use relay_core::mute::{Debts, Journal, Mixer, MuteKeeper, Session};
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sysinfo::System;
@@ -69,13 +69,15 @@ impl WindowsMixer {
                     let Ok(volume) = control.cast::<ISimpleAudioVolume>() else {
                         continue;
                     };
-                    let Ok(muted) = volume.GetMute() else {
+                    let (Ok(level), Ok(muted)) = (volume.GetMasterVolume(), volume.GetMute())
+                    else {
                         continue;
                     };
                     found.push(Session {
                         id: id.clone(),
                         root,
                         name: process.name.clone(),
+                        volume: level,
                         muted: muted.as_bool(),
                     });
                     self.volumes.insert(id, volume);
@@ -90,17 +92,18 @@ impl Mixer for WindowsMixer {
     fn sessions(&mut self) -> Result<Vec<Session>, String> {
         self.list().map_err(|e| e.to_string())
     }
-    fn set_mute(&mut self, id: &str, muted: bool) -> Result<(), String> {
-        let volume = self.volumes.get(id).ok_or("Sitzung nicht mehr da")?;
+    fn set_volume(&mut self, id: &str, volume: f32) -> Result<(), String> {
+        let session = self.volumes.get(id).ok_or("Sitzung nicht mehr da")?;
         // SAFETY: gültige COM-Schnittstelle aus dem letzten Durchgang
-        unsafe { volume.SetMute(muted, std::ptr::null()) }.map_err(|e| e.to_string())
+        unsafe { session.SetMasterVolume(volume.clamp(0.0, 1.0), std::ptr::null()) }
+            .map_err(|e| e.to_string())
     }
 }
 
 struct File(PathBuf);
 
 impl File {
-    fn load(&self) -> BTreeSet<String> {
+    fn load(&self) -> Debts {
         std::fs::read_to_string(&self.0)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
@@ -109,14 +112,14 @@ impl File {
 }
 
 impl Journal for File {
-    fn save(&mut self, names: &BTreeSet<String>) -> Result<(), String> {
+    fn save(&mut self, debts: &Debts) -> Result<(), String> {
         if let Some(dir) = self.0.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let next = self.0.with_extension("neu");
         std::fs::write(
             &next,
-            serde_json::to_string(names).map_err(|e| e.to_string())?,
+            serde_json::to_string(debts).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
         std::fs::rename(next, &self.0).map_err(|e| e.to_string())
@@ -125,9 +128,11 @@ impl Journal for File {
 
 /// Was der Thread wissen muss.
 pub struct Wish {
-    /// Soll gerade stumm geschaltet sein, und wenn ja, welche Quelle?
+    /// Soll gerade leise gestellt sein, und wenn ja, welche Quelle?
     pub current: Box<dyn Fn() -> Option<Selection> + Send>,
     pub note: Arc<Mutex<String>>,
+    /// Verstärkung für die Aufnahme als f32-Bits, 0 = keine
+    pub boost: Arc<AtomicU32>,
 }
 
 pub struct MuteThread {
@@ -143,7 +148,7 @@ impl MuteThread {
             // SAFETY: einmal je Thread, vor allen COM-Aufrufen
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             let file = File(journal);
-            let owed = file.load(); // offene Stummschaltungen von einem früheren Lauf
+            let owed = file.load(); // noch nicht zurückgegebene Lautstärken von einem früheren Lauf
             let mut keeper = MuteKeeper::new(file, owed);
             let mut mixer = WindowsMixer::default();
             let mut table_source = System::new();
@@ -162,10 +167,16 @@ impl MuteThread {
                     && (quitting || target.is_some() || target != last_target || waited >= 8)
                 {
                     waited = 0;
+                    // vor dem Zurückgeben aufhören zu verstärken
+                    if target != last_target {
+                        wish.boost.store(0, Ordering::SeqCst);
+                    }
                     let result = keeper.tick(&mut mixer, target);
+                    let factor = keeper.factor().map_or(0, f32::to_bits);
+                    wish.boost.store(factor, Ordering::SeqCst);
                     *wish.note.lock().unwrap() = result
                         .err()
-                        .map(|e| format!("Stummschalten: {e}"))
+                        .map(|e| format!("Hier stumm: {e}"))
                         .unwrap_or_default();
                 }
                 last_target = target;

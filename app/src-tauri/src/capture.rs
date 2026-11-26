@@ -2,6 +2,7 @@
 use crate::settings::Selection;
 use relay_core::apps::{find_root, group, App, Process};
 use relay_core::audio::{apply_gain, Framer, OpusEncoder, CHANNELS, SAMPLE_RATE};
+use relay_core::mute::Boost;
 use relay_core::switch::{Run, Switch};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -36,34 +37,39 @@ pub fn processes(system: &mut System) -> HashMap<u32, Process> {
         .collect()
 }
 
-/// Programme mit Audio-Sitzung auf dem Standard-Ausgabegerät, spielende zuerst.
+/// Programme mit Audio-Sitzung auf einem der aktiven Ausgabegeräte, spielende zuerst.
 pub fn list_apps() -> Result<Vec<App>, String> {
     // eigener Thread: COM lässt sich auf einem Thread nur in einer Betriebsart starten
     std::thread::spawn(|| -> Result<Vec<App>, String> {
         let _ = initialize_mta();
         let err = |e: wasapi::WasapiError| e.to_string();
-        let device = DeviceEnumerator::new()
+        let devices = DeviceEnumerator::new()
             .map_err(err)?
-            .get_default_device(Direction::Render)
-            .map_err(err)?;
-        let sessions = device
-            .get_iaudiosessionmanager()
-            .map_err(err)?
-            .get_audiosessionenumerator()
+            .get_device_collection(Direction::Render)
             .map_err(err)?;
         let mut found = Vec::new();
-        for i in 0..sessions.get_count().map_err(err)? {
-            let Ok(session) = sessions.get_session(i) else {
+        for d in 0..devices.get_nbr_devices().map_err(err)? {
+            // ein Gerät, das sich nicht befragen lässt, darf die anderen nicht verdecken
+            let Ok(sessions) = devices
+                .get_device_at_index(d)
+                .and_then(|x| x.get_iaudiosessionmanager())
+                .and_then(|m| m.get_audiosessionenumerator())
+            else {
                 continue;
             };
-            let Ok(state) = session.get_state() else {
-                continue;
-            };
-            if state == SessionState::Expired {
-                continue;
-            }
-            if let Ok(pid) = session.get_process_id() {
-                found.push((pid, state == SessionState::Active))
+            for i in 0..sessions.get_count().unwrap_or(0) {
+                let Ok(session) = sessions.get_session(i) else {
+                    continue;
+                };
+                let Ok(state) = session.get_state() else {
+                    continue;
+                };
+                if state == SessionState::Expired {
+                    continue;
+                }
+                if let Ok(pid) = session.get_process_id() {
+                    found.push((pid, state == SessionState::Active))
+                }
             }
         }
         Ok(group(
@@ -153,6 +159,8 @@ pub struct Shared {
     /// f32 als Bits
     pub volume: Arc<AtomicU32>,
     pub bitrate: Arc<AtomicU32>,
+    /// „hier stumm“: so viel verstärken (f32-Bits, 0 = nicht)
+    pub boost: Arc<AtomicU32>,
     /// Spitzenpegel 0…1000 für die Anzeige
     pub level: Arc<AtomicU32>,
     /// Was die Aufnahme gerade tut, für die Anzeige
@@ -170,6 +178,8 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
     };
     let mut system = System::new();
     let mut framer = Framer::new(Instant::now());
+    let mut boost = Boost::default();
+    let mut warned = false;
     let mut stream: Option<((u32, bool), Stream)> = None;
     let mut bytes: VecDeque<u8> = VecDeque::new();
     let mut checked: Option<(Instant, Option<Selection>)> = None;
@@ -229,7 +239,17 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
             bitrate = wanted
         }
         let volume = f32::from_bits(shared.volume.load(Ordering::Relaxed));
+        let factor = f32::from_bits(shared.boost.load(Ordering::SeqCst));
         for mut frame in frames {
+            boost.apply(&mut frame, Some(factor), now);
+            if boost.gave_up() != warned {
+                warned = boost.gave_up();
+                note(if warned {
+                    "„hier stumm“ wirkt auf diesem PC nicht wie erwartet. Bitte ausschalten.".into()
+                } else {
+                    String::new()
+                });
+            }
             let peak = apply_gain(&mut frame, volume);
             shared
                 .level

@@ -1,0 +1,28 @@
+# macOS: Plan (noch nicht umgesetzt)
+
+## Kurz
+Machbar. Bot, Protokoll, `app/core` und Oberfläche bleiben; neu sind Aufnahme, Programmliste und Paketierung.
+„Hier stumm“ wird einfacher: Core-Audio-Taps können das Original selbst stumm schalten
+([CATapMuteBehavior](https://developer.apple.com/documentation/coreaudio/catapmutebehavior.md)). Der Umweg mit 0,1 % und Verstärkung entfällt, `mute.rs` bleibt Windows-Sache.
+
+## Voraussetzungen
+- Prozess-Taps ab macOS 14.2 laut [coreaudio-Crate](https://docs.rs/crate/coreaudio/0.3.3); das Beispiel [AudioCap](https://github.com/insidegui/AudioCap) nennt 14.4. Vorschlag: **14.4 als Minimum**.
+- Ein Mac zum Bauen und Testen. Auf dem VPS lässt sich der macOS-Teil nicht prüfen.
+
+## Ablauf der Aufnahme
+PID → Core-Audio-Prozessobjekt → `CATapDescription` (ausgewählte Prozesse, oder alle außer ausgewählten) → `AudioHardwareCreateProcessTap` → Aggregatgerät → IOProc → `Framer`/Opus aus `core`.
+Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
+
+## Schritte
+1. **Machbarkeitsprobe auf dem Mac** (zuerst, entscheidet über den Rest): Kommandozeilenprogramm, das ein Programm tappt, den Pegel zeigt und es stumm schaltet.
+   Prüfen: Berechtigungsdialog, Klang und Pegel (im [Apple-Forum](https://developer.apple.com/forums/thread/806799) wird eine Abschwächung je nach Ausgabegerät berichtet), Safari und Chrome.
+   Bindung: `coreaudio` (Merkmal `process-tap`) oder direkt `objc2-core-audio`; Ausweichweg: kleine Objective-C-Schicht.
+2. **Plattformgrenze ziehen:** `capture.rs`, `mixer.rs` nach `platform/windows/`, neu `platform/macos/`. Gemeinsame Schnittstelle: Programme auflisten, Auswahl auflösen, Aufnahme öffnen/lesen, „hier stumm“. `engine.rs`, `tray.rs` werden gemeinsam.
+3. **Programmliste:** Hilfsprozesse zum Programm gruppieren. Bei Safari kommt der Ton vermutlich aus Prozessen, die keine Kinder von Safari sind: dann nach Bundle-Kennung statt Elternprozess.
+4. **Rest:** Schlüsselbund (`keyring`, Merkmal `apple-native`), Discord-Namen für „alles außer Discord“.
+5. **Oberfläche:** Fensterknöpfe links bzw. native Ampel mit `titleBarStyle: Overlay`; Schriften prüfen; einfarbiges Template-Symbol für die Menüleiste; App ohne Dock-Symbol nach Wunsch.
+6. **Paketierung:** `Info.plist` mit Begründung für die Tonaufnahme (vermutlich `NSAudioCaptureUsageDescription`, noch an Apples Doku zu bestätigen), DMG-Ziel.
+   Für dich allein reicht ein selbst gebautes, lokal signiertes Programm; Notarisierung (bezahltes Apple-Entwicklerkonto) erst zum Weitergeben.
+
+## Offene Fragen
+- macOS-Version und Prozessorarchitektur deines Macs?

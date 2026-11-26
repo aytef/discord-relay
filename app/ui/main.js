@@ -82,13 +82,13 @@ function render() {
   $("toggle-text").textContent = streaming ? (link.bot.streaming ? "läuft" : "startet …") : "start";
   $("toggle").disabled = !streaming && !settings.selection;
   showLevel(streaming ? level : 0);
-  // stumm schalten lässt sich nur ein einzelnes Programm
+  // „hier stumm“ geht nur für ein einzelnes Programm
   const single = settings.selection?.kind === "app";
   $("mute").checked = settings.muteLocal;
   $("mute").disabled = !single;
   $("mute-row").classList.toggle("disabled", !single);
   const muted = single && settings.muteLocal && streaming && link.bot.streaming;
-  $("mute-hint").textContent = !single ? "nur für ein einzelnes Programm" : muted ? "hier gerade stumm. kommt im Kanal nichts an: ausschalten" : "während des Sendens stumm, im Kanal hörbar";
+  $("mute-hint").textContent = !single ? "nur für ein einzelnes Programm" : muted ? "hier gerade fast unhörbar. lautstärke dieses programms nicht verstellen" : "während des Sendens am PC fast unhörbar, im Kanal normal";
   $("channel").textContent = link.bot.channel ? `${link.bot.streaming ? "spielt in" : "bot ist in"} „${link.bot.channel}“` : streaming ? "verbinde mit deinem sprachkanal …" : "tritt in discord einem sprachkanal bei und drück start.";
   $("stats").textContent = link.bot.streaming ? `puffer ${link.bot.buffered * 20} ms · aussetzer ${link.bot.underruns} · verworfen ${link.bot.dropped}` : "";
   $("leave").disabled = !link.bot.channel;
@@ -125,6 +125,8 @@ $("volume").addEventListener("input", () => { editingVolume = true; $("volume-ou
 $("volume").addEventListener("change", () => { editingVolume = false; });
 $("bitrate").addEventListener("change", audio);
 $("mute").addEventListener("change", () => call("set_mute_local", { on: $("mute").checked }));
+$("minimize").addEventListener("click", () => invoke("window_minimize"));
+$("close").addEventListener("click", () => invoke("window_close"));
 $("leave").addEventListener("click", () => call("leave"));
 $("unpair").addEventListener("click", () => { if (confirm("App entkoppeln? Zum erneuten Koppeln brauchst du einen neuen Code aus /pair.")) call("unpair"); });
 

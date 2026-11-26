@@ -16,6 +16,8 @@ mod mixer;
 mod secret;
 #[cfg(windows)]
 mod settings;
+#[cfg(windows)]
+mod tray;
 
 #[cfg(windows)]
 mod ui {
@@ -75,14 +77,37 @@ mod ui {
         engine.lock().unwrap().set_mute_local(on)
     }
 
+    #[tauri::command]
+    fn window_minimize(window: tauri::WebviewWindow) {
+        let _ = window.minimize();
+    }
+    /// „Schließen“ heißt: in den Infobereich. Beendet wird über das Menü dort.
+    #[tauri::command]
+    fn window_close(window: tauri::WebviewWindow) {
+        let _ = window.hide();
+    }
+
     pub fn run() {
         tauri::Builder::default()
+            // muss zuerst kommen: ein zweiter Start holt nur das Fenster hervor (zwei Instanzen würden sich
+            // um Verbindung und Lautstärken streiten)
+            .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+                crate::tray::show_window(app)
+            }))
+            .on_window_event(|window, event| {
+                // auch Alt+F4 und die Taskleiste schließen nur in den Infobereich
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            })
             .setup(|app| {
                 let file = SettingsFile(app.path().app_config_dir()?.join("settings.json"));
                 let mut engine = Engine::new(file);
                 // gekoppelt: gleich verbinden (gesendet wird erst nach „Start“)
                 let _ = engine.connect();
                 app.manage(Mutex::new(engine));
+                crate::tray::install(app)?;
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
@@ -96,12 +121,14 @@ mod ui {
                 leave,
                 set_selection,
                 set_audio,
-                set_mute_local
+                set_mute_local,
+                window_minimize,
+                window_close
             ])
             .build(tauri::generate_context!())
             .expect("Discord Relay konnte nicht starten")
             .run(|app, event| {
-                // wichtig: Stummschaltungen zurückgeben, bevor das Programm endet
+                // wichtig: Lautstärken zurückgeben, bevor das Programm endet
                 if let tauri::RunEvent::Exit = event {
                     if let Some(engine) = app.try_state::<Mutex<Engine>>() {
                         engine.lock().unwrap().shutdown();
