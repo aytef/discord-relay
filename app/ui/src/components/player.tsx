@@ -75,18 +75,12 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
   // „hier stumm“ geht nur für ein einzelnes Programm
   const single = selected?.kind === "app";
   const muted = single && settings.muteLocal;
-  const quiet = muted && streaming && bot.streaming;
 
   // während des Ziehens gilt der Wert des Reglers, nicht der (hinterherlaufende) gespeicherte
   const [dragged, setDragged] = useState<number | null>(null);
   const latest = useRef<number | null>(null);
   const percent = dragged ?? Math.round(settings.volume * 100);
   const VolumeIcon = percent === 0 ? VolumeX : percent < 60 ? Volume1 : Volume2;
-
-  // eine Zeile unter dem Pegel; was gerade am wichtigsten ist, gewinnt. Der Kanal selbst steht in der Fußzeile.
-  const warning = quiet ? "am PC fast unhörbar: lautstärke dieses programms nicht verstellen" : selected && selected.kind !== "app" ? HINT[selected.kind] : "";
-  const stats = bot.streaming ? `puffer ${bot.buffered * 20} ms · aussetzer ${bot.underruns} · verworfen ${bot.dropped}` : "";
-  const waiting = bot.channel ? "bereit." : streaming ? "verbinde mit deinem sprachkanal …" : "tritt in discord einem sprachkanal bei und drück start.";
 
   return (
     <div id="player" className="rounded-md border bg-muted/30 p-3">
@@ -101,10 +95,8 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
       </div>
 
       <div className="mt-3"><Level value={streaming ? level : 0} /></div>
-      <p id="info" className="mt-1.5 flex min-h-8 items-center justify-center text-center text-[11px] leading-4 text-muted-foreground">{warning || (stats && <span className="font-mono">{stats}</span>) || waiting}</p>
-
-      <div className="mt-1.5 flex items-start justify-between">
-        <span title={single ? "Am PC fast unhörbar, im Kanal normal laut" : "Nur für ein einzelnes Programm"}>
+      <div className="mt-3 flex items-start justify-between">
+        <span title={!single ? "Nur für ein einzelnes Programm" : "Am PC fast unhörbar, im Kanal normal laut. Währenddessen die Lautstärke dieses Programms nicht verstellen."}>
           <Button id="mute" variant="ghost" className={cn(side, muted && "bg-accent text-accent-foreground")} aria-pressed={muted} disabled={!single} onClick={() => onMute(!settings.muteLocal)}>
             {muted ? <HeadphoneOff /> : <Headphones />}hier stumm
           </Button>
@@ -122,12 +114,11 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
           <DropdownMenuTrigger render={<Button id="quality" variant="ghost" className={side} aria-label={`Qualität: ${settings.bitrate} kbit/s`} title="Qualität"><AudioLines />{settings.bitrate} kbit/s</Button>} />
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-mono text-[11px]">qualität</DropdownMenuLabel>
+              <DropdownMenuLabel className="font-mono text-[11px]" title="Was ankommt, begrenzt auch die Bitrate des Sprachkanals.">qualität</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={settings.bitrate} onValueChange={(v) => void onAudio(percent / 100, Number(v))}>
                 {QUALITY.map((q) => <DropdownMenuRadioItem key={q.value} value={q.value} closeOnClick className="font-mono text-xs">{q.label}</DropdownMenuRadioItem>)}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
-            <p className="px-1.5 pt-1 pb-0.5 text-[11px] text-muted-foreground">Begrenzt auch durch die Bitrate des Sprachkanals.</p>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

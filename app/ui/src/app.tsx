@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Appearance } from "@/components/appearance";
-import { ChannelActions } from "@/components/channel-actions";
 import { Player } from "@/components/player";
 import { Pairing } from "@/components/pairing";
+import { Settings } from "@/components/settings";
 import { StatusBar } from "@/components/status-bar";
 import { TitleBar } from "@/components/title-bar";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { useMessageToast } from "@/lib/messages";
 import { invoke, useRelay, type AudioApp } from "@/lib/relay";
@@ -28,14 +28,19 @@ export function App() {
     <div className="flex h-full flex-col">
       <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} />
       <div className="content min-h-0 flex-1 overflow-y-auto">
-        {settingsOpen ? <div className="page-enter"><Appearance onDone={() => setSettingsOpen(false)} /></div> : state && !paired ? (
+        {settingsOpen ? (
+          <div className="page-enter">
+            <Settings paired={paired} serverUrl={state?.settings.serverUrl ?? ""} onDone={() => setSettingsOpen(false)}
+              onUnpair={() => void call("unpair").then((ok) => ok && setSettingsOpen(false))} />
+          </div>
+        ) : state && !paired ? (
           <div className="page-enter"><Pairing serverUrl={state.settings.serverUrl} onPair={(url, code) => call("pair", { url, code })} /></div>
         ) : state && (
           <main className="page-enter p-3">
             <Player state={state} apps={apps} onReload={loadApps} onSelect={(selection) => void call("set_selection", { selection })}
               onToggle={() => void call(state.streaming ? "stop" : "start")} onMute={(on) => void call("set_mute_local", { on })}
               onAudio={(volume, bitrate) => call("set_audio", { volume, bitrate })} />
-            <ChannelActions inChannel={!!state.link.bot.channel} onLeave={() => void call("leave")} onUnpair={() => void call("unpair")} />
+            <Button id="leave" variant="outline" className="mt-2 w-full font-mono text-xs" disabled={!state.link.bot.channel} onClick={() => void call("leave")}>kanal verlassen</Button>
           </main>
         )}
       </div>

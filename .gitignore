@@ -1,6 +1,8 @@
 app/src-tauri/gen/
 data/
 .env
+# Auslagerungsdateien von Editoren: die zu .env enthielte den Token
+*.sw?
 *.log
 node_modules/
 dist/

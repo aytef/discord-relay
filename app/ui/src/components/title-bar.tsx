@@ -15,7 +15,7 @@ export function TitleBar({ settingsOpen, onSettings }: { settingsOpen: boolean; 
         relay
       </h1>
       <div className="flex self-stretch">
-        <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label="Darstellung" title="Darstellung" onClick={onSettings}><Settings2 className="size-3.5" /></button>
+        <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label="Einstellungen" title="Einstellungen" onClick={onSettings}><Settings2 className="size-3.5" /></button>
         <button type="button" id="minimize" className={control} aria-label="Minimieren" title="Minimieren" onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button>
         <button type="button" id="close" className={cn(control, "hover:bg-destructive hover:text-white")} aria-label="In den Infobereich schließen" title="In den Infobereich schließen" onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
       </div>
