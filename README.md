@@ -35,7 +35,7 @@ Servern**: Er kommt dorthin, wo du gerade im Sprachkanal bist, und folgt dir bei
 
 Danach in Discord: Sprachkanal betreten → **`/test`**. Hörst du zwei Töne, stehen Verbindung und Verschlüsselung.
 Weitere Befehle auf dem Server: `/join`, `/leave`, `/status`. **In der Direktnachricht an den Bot:** `/relay` (Status mit Knöpfen zum Koppeln, Entkoppeln und
-Aktualisieren), `/pair`, `/unpair` (auch `/status`). Sobald die App einen Code eingelöst hat, bestätigt der Bot das per Direktnachricht.
+Aktualisieren), `/pair`, `/unpair` (auch `/status`). Sobald die App einen Code eingelöst hat, bestätigt der Bot das (wie die anderen Antworten nur für dich und verwerfbar).
 Die DM öffnest du per Klick auf den Bot in der Mitgliederliste; dafür müssen Direktnachrichten von Servermitgliedern erlaubt sein. Globale Befehle zeigt
 Discord manchmal erst nach einem Neuladen (Strg+R). Antworten sieht nur du.
 
