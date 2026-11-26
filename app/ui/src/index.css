@@ -165,6 +165,8 @@ input { -webkit-user-select: text; user-select: text; }
 ::-webkit-scrollbar-thumb { min-height: 28px; border: 3px solid transparent; border-radius: 99px; background: color-mix(in oklab, var(--muted-foreground) 40%, transparent) content-box; }
 ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in oklab, var(--primary) 75%, transparent); }
 ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--primary); }
-@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+/* Seitenwechsel: von OBEN einblenden. Von unten ragte die Seite während der Animation über den Rand, und im festen,
+   knapp bemessenen Fenster blitzte dabei die Scrollleiste auf (Überstand nach oben lässt sich nicht scrollen) */
+@keyframes page-in { from { opacity: 0; transform: translateY(-8px); } }
 .page-enter { animation: page-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }

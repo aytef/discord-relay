@@ -21,7 +21,8 @@ export function App() {
   useEffect(() => { if (paired) loadApps(); }, [paired, loadApps]);
   useMessageToast("command", error);
   useMessageToast("link", state?.link.message);
-  useMessageToast("capture", state?.captureNote);
+  // „Programm läuft gerade nicht“ ist kein Fehler (Wortlaut aus capture.rs)
+  useMessageToast("capture", state?.captureNote, state?.captureNote.startsWith("Das gewählte Programm läuft gerade nicht") ? "warning" : "error");
   useMessageToast("mute", state?.muteNote);
   return (
     <div className="flex h-full flex-col">
