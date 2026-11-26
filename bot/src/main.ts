@@ -2,6 +2,7 @@ import { generateDependencyReport } from "@discordjs/voice";
 import { Client, Events, GatewayIntentBits, MessageFlags, type VoiceBasedChannel } from "discord.js";
 import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./commands.ts";
 import { loadConfig } from "./config.ts";
+import { pairingEmbed } from "./embeds.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createRelay } from "./relay.ts";
 import { testTone } from "./tone.ts";
@@ -50,7 +51,7 @@ client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.commandName === "pair") {
       const code = pairing.createCode();
-      return void reply(`Code: **${code}** (gültig ${CODE_TTL_MS / 60_000} Minuten, nur einmal)${config.publicUrl ? `\nServer-Adresse in der App: \`${config.publicUrl}\`` : ""}\nEine bisher gekoppelte App wird beim Einlösen abgemeldet.`);
+      return void (await i.reply({ embeds: [pairingEmbed(code, Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral }));
     }
     if (i.commandName === "unpair") { pairing.revoke(); relay.disconnect(); return void reply("Abgemeldet. Zum erneuten Koppeln: /pair"); }
     if (i.commandName === "leave") { sink.leave(); return void reply("Bin raus."); }
