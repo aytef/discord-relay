@@ -1,0 +1,31 @@
+:root { color-scheme: dark; --bg: #12141a; --card: #191c24; --line: #2a2e3a; --text: #e8e9ee; --muted: #959aab; --accent: #8b76f0; --warn: #f0b04f; --ok: #4fd08a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { margin: 0; font: 600 16px Consolas, monospace; }
+h2 { margin: 0 0 8px; font: 400 12px Consolas, monospace; color: var(--accent); }
+section { margin-top: 14px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+label { display: block; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+input[type="range"] { padding: 0; accent-color: var(--accent); }
+button { padding: 8px 12px; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0f1016; font-weight: 600; }
+button.big { width: 100%; padding: 12px; font-size: 16px; }
+button.big.on { background: transparent; color: var(--accent); }
+.row { display: flex; gap: 8px; align-items: stretch; }
+.row select { margin-top: 0; }
+.hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+code { font-family: Consolas, monospace; color: var(--text); }
+meter { display: block; width: 100%; height: 10px; margin-top: 12px; }
+.badge { padding: 2px 10px; font: 12px Consolas, monospace; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+.badge.online { color: var(--ok); border-color: var(--ok); }
+.badge.busy { color: var(--warn); border-color: var(--warn); }
+.message { margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-size: 13px; overflow-wrap: anywhere; }
+footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 14px; }
+footer .hint { margin: 0; }
+.actions { display: flex; gap: 8px; }
+.actions button { font-size: 12px; }

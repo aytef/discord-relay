@@ -1,0 +1,39 @@
+# Discord-Musik-Relay (Bot). Start:  docker compose up -d --build     Logs:  docker compose logs -f
+# Der Reverse Proxy (TLS) läuft davor; er muss WebSockets durchreichen. Beispiele: README.md.
+name: discord-relay
+services:
+  bot:
+    build: ./bot
+    container_name: discord-relay-bot
+    restart: unless-stopped
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?in .env setzen}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?in .env setzen}
+      DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?in .env setzen}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      PORT: "8790"
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PORT:-8790}:8790"
+    volumes:
+      - data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:8790/health'); process.exit(r.ok ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  data:

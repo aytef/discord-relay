@@ -1,0 +1,285 @@
+//! Hält Verbindung und Aufnahme zusammen. Die Oberfläche fragt den Stand regelmäßig ab.
+use crate::capture::{self, Shared};
+use crate::secret;
+use crate::settings::{Selection, Settings, SettingsFile};
+use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
+use relay_core::protocol::{check_url, Status};
+use relay_core::switch::Switch;
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio::sync::{mpsc, watch};
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Link {
+    /// "offline" | "connecting" | "online" | "retrying"
+    pub state: &'static str,
+    pub message: String,
+    pub bot: Status,
+}
+
+struct Connection {
+    streaming: watch::Sender<bool>,
+    stop: watch::Sender<bool>,
+    commands: mpsc::Sender<Command>,
+    audio: mpsc::Sender<Vec<u8>>,
+}
+
+pub struct Engine {
+    file: SettingsFile,
+    settings: Settings,
+    link: Arc<Mutex<Link>>,
+    connection: Option<Connection>,
+    capture: Shared,
+    /// zwischengespeichert: die Oberfläche fragt oft, der Windows-Tresor soll das nicht jedes Mal sehen
+    paired: Arc<AtomicBool>,
+    /// zählt Verbindungen: Meldungen einer ersetzten dürfen die neue nicht überschreiben
+    generation: Arc<AtomicU32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    settings: Settings,
+    paired: bool,
+    link: Link,
+    streaming: bool,
+    level: u32,
+    capture_note: String,
+}
+
+impl Engine {
+    pub fn new(file: SettingsFile) -> Self {
+        let settings = file.load();
+        let capture = Shared {
+            switch: Switch::default(),
+            selection: Arc::new(Mutex::new(settings.selection.clone())),
+            volume: Arc::new(AtomicU32::new(settings.volume.to_bits())),
+            bitrate: Arc::new(AtomicU32::new(settings.bitrate)),
+            level: Arc::new(AtomicU32::new(0)),
+            note: Arc::new(Mutex::new(String::new())),
+        };
+        let link = Arc::new(Mutex::new(Link {
+            state: "offline",
+            ..Default::default()
+        }));
+        let paired = Arc::new(AtomicBool::new(
+            !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some(),
+        ));
+        Self {
+            paired,
+            file,
+            settings,
+            link,
+            connection: None,
+            capture,
+            generation: Arc::new(AtomicU32::new(0)),
+        }
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            settings: self.settings.clone(),
+            paired: self.paired.load(Ordering::Relaxed),
+            link: self.link.lock().unwrap().clone(),
+            streaming: self.capture.switch.running(),
+            level: self.capture.level.load(Ordering::Relaxed),
+            capture_note: self.capture.note.lock().unwrap().clone(),
+        }
+    }
+
+    fn stop_capture(&self) {
+        self.capture.switch.stop();
+    }
+
+    pub fn disconnect(&mut self) {
+        self.stop_capture();
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if let Some(c) = self.connection.take() {
+            let _ = c.stop.send(true);
+        }
+        *self.link.lock().unwrap() = Link {
+            state: "offline",
+            ..Default::default()
+        };
+    }
+
+    fn open(&mut self, url: String, credential: Credential) {
+        self.disconnect();
+        let (streaming, streaming_rx) = watch::channel(false);
+        let (stop, stop_rx) = watch::channel(false);
+        let (commands, commands_rx) = mpsc::channel(4);
+        let (audio, audio_rx) = mpsc::channel(AUDIO_QUEUE);
+        let (events, mut inbox) = mpsc::unbounded_channel();
+        self.connection = Some(Connection {
+            streaming,
+            stop,
+            commands,
+            audio,
+        });
+        let paired = self.paired.clone();
+        let (link, generation, switch, address) = (
+            self.link.clone(),
+            self.generation.clone(),
+            self.capture.switch.clone(),
+            url.clone(),
+        );
+        let mine = generation.load(Ordering::SeqCst);
+        link.lock().unwrap().state = "connecting";
+        tauri::async_runtime::spawn(run(
+            url,
+            credential,
+            Channels {
+                streaming: streaming_rx,
+                audio: audio_rx,
+                commands: commands_rx,
+                stop: stop_rx,
+                events,
+            },
+        ));
+        tauri::async_runtime::spawn(async move {
+            while let Some(event) = inbox.recv().await {
+                // ein neuer Schlüssel wird immer gespeichert, auch wenn die Verbindung gerade ersetzt wird
+                if let Event::Paired(token) = &event {
+                    match secret::save(&address, token) {
+                        Ok(()) => paired.store(true, Ordering::Relaxed),
+                        Err(e) => {
+                            link.lock().unwrap().message =
+                                format!("Schlüssel nicht gespeichert: {e}")
+                        }
+                    }
+                }
+                if generation.load(Ordering::SeqCst) != mine {
+                    continue;
+                }
+                let mut l = link.lock().unwrap();
+                match event {
+                    Event::Connecting => l.state = "connecting",
+                    Event::Paired(_) => {}
+                    Event::Ready(bot) => {
+                        l.state = "online";
+                        l.message.clear();
+                        l.bot = bot
+                    }
+                    Event::Status(bot) => l.bot = bot,
+                    Event::Problem(text) => {
+                        l.message = text;
+                        // z. B. „du bist in keinem Sprachkanal“: nicht weiter aufnehmen, als liefe alles
+                        if !l.bot.streaming {
+                            switch.stop()
+                        }
+                    }
+                    Event::Retrying(reason, wait) => {
+                        l.state = "retrying";
+                        l.message = format!("{reason}. Neuer Versuch in {} s.", wait.as_secs())
+                    }
+                    Event::Closed(reason) => {
+                        l.state = "offline";
+                        if !reason.is_empty() {
+                            l.message = reason
+                        }
+                        l.bot = Status::default();
+                        switch.stop();
+                    }
+                }
+            }
+        });
+    }
+
+    pub fn pair(&mut self, url: &str, code: &str) -> Result<(), String> {
+        let url = check_url(url)?;
+        let code = code.trim();
+        if code.len() < 8 {
+            return Err("Bitte den Code aus /pair eingeben.".into());
+        }
+        // eine neue Adresse ist erst gekoppelt, wenn der neue Schlüssel da ist
+        self.paired.store(
+            secret::load(&url).is_some() && url == self.settings.server_url,
+            Ordering::Relaxed,
+        );
+        self.settings.server_url = url.clone();
+        self.file.save(&self.settings)?;
+        self.open(url, Credential::Code(code.to_string()));
+        Ok(())
+    }
+
+    pub fn connect(&mut self) -> Result<(), String> {
+        let url = check_url(&self.settings.server_url)?;
+        let token = secret::load(&url).ok_or("Noch nicht gekoppelt.")?;
+        self.open(url, Credential::Token(token));
+        Ok(())
+    }
+
+    pub fn unpair(&mut self) {
+        self.disconnect();
+        secret::delete(&self.settings.server_url);
+        self.paired.store(false, Ordering::Relaxed);
+    }
+
+    pub fn start(&mut self) -> Result<(), String> {
+        if self.settings.selection.is_none() {
+            return Err("Bitte zuerst eine Tonquelle wählen.".into());
+        }
+        let offline = self.link.lock().unwrap().state == "offline";
+        if offline {
+            self.connect()?;
+        }
+        let connection = self.connection.as_ref().ok_or("Keine Verbindung.")?;
+        let Some(this_run) = self.capture.switch.start() else {
+            return Ok(());
+        };
+        self.link.lock().unwrap().message.clear();
+        let shared = self.capture.clone();
+        let audio = connection.audio.clone();
+        std::thread::spawn(move || capture::run(shared, this_run, audio));
+        // auch nach einem fehlgeschlagenen Start muss „start“ erneut gesendet werden
+        connection.streaming.send_replace(false);
+        connection.streaming.send_replace(true);
+        Ok(())
+    }
+
+    pub fn stop(&mut self) {
+        self.stop_capture();
+        if let Some(c) = &self.connection {
+            c.streaming.send_replace(false);
+        }
+    }
+
+    pub fn leave(&mut self) {
+        self.stop();
+        if let Some(c) = &self.connection {
+            let _ = c.commands.try_send(Command::Leave);
+        }
+    }
+
+    pub fn set_selection(&mut self, selection: Selection) -> Result<(), String> {
+        *self.capture.selection.lock().unwrap() = Some(selection.clone());
+        self.settings.selection = Some(selection);
+        self.file.save(&self.settings)
+    }
+
+    pub fn set_audio(&mut self, volume: f32, bitrate: u32) -> Result<(), String> {
+        self.settings.volume = if volume.is_finite() {
+            volume.clamp(0.0, 2.0)
+        } else {
+            1.0
+        };
+        self.settings.bitrate = bitrate.clamp(32, 256);
+        self.capture
+            .volume
+            .store(self.settings.volume.to_bits(), Ordering::Relaxed);
+        self.capture
+            .bitrate
+            .store(self.settings.bitrate, Ordering::Relaxed);
+        self.file.save(&self.settings)
+    }
+
+    /// Hat die Aufnahme von selbst aufgehört, soll auch der Bot still werden.
+    pub fn reconcile(&mut self) {
+        if let Some(c) = &self.connection {
+            if *c.streaming.borrow() && !self.capture.switch.running() {
+                c.streaming.send_replace(false);
+            }
+        }
+    }
+}

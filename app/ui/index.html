@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Discord Relay</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>discord relay</h1>
+    <span id="badge" class="badge">getrennt</span>
+  </header>
+  <p id="message" class="message" role="status" hidden></p>
+
+  <section id="pairing" hidden>
+    <h2>koppeln</h2>
+    <p class="hint">In Discord <code>/pair</code> ausführen und den Code hier eingeben.</p>
+    <form id="pair-form">
+      <label>server-adresse<input id="url" type="text" placeholder="wss://musik.example.org/relay" autocomplete="off" spellcheck="false" required /></label>
+      <label>code<input id="code" type="text" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" maxlength="20" required /></label>
+      <button type="submit" class="primary">koppeln</button>
+    </form>
+  </section>
+
+  <main id="main" hidden>
+    <section>
+      <h2>tonquelle</h2>
+      <div class="row">
+        <select id="source" aria-label="Tonquelle"></select>
+        <button id="refresh" type="button" title="Liste neu laden">↻</button>
+      </div>
+      <p id="source-hint" class="hint"></p>
+    </section>
+
+    <section class="transport">
+      <button id="toggle" type="button" class="primary big">start</button>
+      <meter id="level" min="0" max="1000" value="0" aria-label="Pegel"></meter>
+      <p id="channel" class="hint"></p>
+    </section>
+
+    <section>
+      <h2>klang</h2>
+      <label>lautstärke <output id="volume-out">100 %</output><input id="volume" type="range" min="0" max="150" value="100" /></label>
+      <label>qualität
+        <select id="bitrate">
+          <option value="64">64 kbit/s (sparsam)</option>
+          <option value="96">96 kbit/s</option>
+          <option value="128">128 kbit/s (standard)</option>
+          <option value="192">192 kbit/s</option>
+        </select>
+      </label>
+      <p class="hint">Was im Kanal ankommt, begrenzt auch die Bitrate des Discord-Sprachkanals.</p>
+    </section>
+
+    <footer>
+      <span id="stats" class="hint"></span>
+      <span class="actions">
+        <button id="leave" type="button">kanal verlassen</button>
+        <button id="unpair" type="button">entkoppeln</button>
+      </span>
+    </footer>
+  </main>
+  <script src="main.js"></script>
+</body>
+</html>

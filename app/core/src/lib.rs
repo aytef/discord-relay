@@ -1,0 +1,7 @@
+//! Plattformunabhängiger Kern der Companion-App: Takten, Lautstärke, Opus und die Verbindung zum Bot.
+//! Hier steckt alles, was sich ohne Windows testen lässt.
+pub mod apps;
+pub mod audio;
+pub mod client;
+pub mod protocol;
+pub mod switch;

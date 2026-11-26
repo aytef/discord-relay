@@ -1,0 +1,111 @@
+# discord-relay
+
+Spielt den Ton deines Windows-PCs über einen eigenen Discord-Bot im Sprachkanal ab.
+
+```
+Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse Proxy ──ws──▶ Bot (VPS, Bun) ──▶ Discord-Sprachkanal
+```
+
+| Ordner | Inhalt |
+|---|---|
+| `bot/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun**. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
+| `app/core/` | Plattformunabhängiger Kern der App (Takten, Opus, Verbindung, Programmauswahl), unter Linux testbar |
+| `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
+| `PROTOCOL.md` | Protokoll zwischen App und Bot |
+
+Gedacht für **einen** Benutzer: Nur `DISCORD_OWNER_ID` darf den Bot steuern, und es ist immer genau ein Gerät gekoppelt.
+
+## 1. Discord-Anwendung anlegen
+
+1. <https://discord.com/developers/applications> → **New Application** → Seite **Bot** → **Reset Token**. Den Token nur in `.env` eintragen.
+   „Privileged Gateway Intents“ werden **nicht** gebraucht. „Public Bot“ ausschalten (dann kann nur du ihn einladen).
+2. Einladen (deine Application-ID einsetzen). Rechte: Kanal sehen, Verbinden, Sprechen:
+   `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot%20applications.commands&permissions=3146752`
+3. In Discord den Entwicklermodus einschalten und **Server-ID** und **deine Benutzer-ID** kopieren.
+
+## 2. Bot auf dem VPS
+
+    cp .env.example .env && chmod 600 .env     # ausfüllen
+    docker compose up -d --build
+    docker compose logs -f                     # „Angemeldet als …“
+    curl http://127.0.0.1:8790/health          # ok
+
+Danach in Discord: Sprachkanal betreten → **`/test`**. Hörst du zwei Töne, stehen Verbindung und Verschlüsselung.
+Weitere Befehle: `/join`, `/leave`, `/pair`, `/unpair`, `/status` (Antworten sieht nur du).
+
+Ohne Docker: `cd bot && bun install && bun src/main.ts`.
+
+## 3. Reverse Proxy
+
+Der Bot spricht unverschlüsselt und gehört **hinter einen Proxy mit TLS**; er muss WebSockets durchreichen. Es genügt der Pfad `/relay`
+(optional `/health`). Läuft der Proxy auf demselben Server, bleibt `BIND_IP=127.0.0.1`; sonst die private Adresse eintragen (z. B. die NetBird-Adresse),
+**nicht** `0.0.0.0`.
+
+Caddy:
+
+    musik.example.org {
+        reverse_proxy 127.0.0.1:8790
+    }
+
+nginx (innerhalb des `server`-Blocks mit TLS):
+
+    location /relay {
+        proxy_pass http://127.0.0.1:8790;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+    }
+
+Dem Zertifikat muss Windows vertrauen. Bei einer eigenen Zertifizierungsstelle deren Stammzertifikat in Windows installieren (die App nutzt den
+Windows-Zertifikatsspeicher). `PUBLIC_URL=wss://…/relay` in `.env` zeigt die Adresse bei `/pair` mit an.
+
+## 4. Companion-App unter Windows bauen
+
+Voraussetzungen:
+- **Windows 11** (die Aufnahme einzelner Programme ist laut Microsoft ab Build 20348 unterstützt; Windows 10 liegt darunter und ist ungetestet)
+- [Rust](https://rustup.rs) (Standard: MSVC)
+- Visual Studio Build Tools mit **„Desktopentwicklung mit C++“**
+- **CMake** im PATH (`winget install Kitware.CMake`), für den Opus-Codec. LLVM wird nicht gebraucht.
+- WebView2 (bei Windows 11 vorhanden)
+
+Dann:
+
+    cargo install tauri-cli --version "^2" --locked
+    cd app\src-tauri
+    cargo tauri build          # Installer: app\target\release\bundle\nsis\
+    cargo tauri dev            # zum Entwickeln
+
+Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
+
+## 5. Benutzen
+
+1. In Discord `/pair` → Adresse und Code in der App eingeben (Code: 5 Minuten, einmalig). Der Schlüssel liegt danach in der
+   Windows-Anmeldeinformationsverwaltung.
+2. Tonquelle wählen:
+   - **ein Programm** (samt Unterprozessen; bei Browsern alle Tabs). Die Liste zeigt Programme mit Ton auf dem **Standard-Ausgabegerät**.
+   - **alles außer Discord**: kein Echo. Windows kann nur *ein* Programm ausschließen; Discord im Browser lässt sich so nicht ausnehmen.
+   - **gesamter PC-Ton**: samt Discord, das ergibt ein Echo.
+3. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
+
+Verzögerung: Der Bot puffert etwa 120 ms gegen Netzschwankungen (höchstens 500 ms, dann wird Altes verworfen); dazu kommen Netz und Discord.
+
+## Rechtliches
+
+Viele Musik- und Videodienste erlauben in ihren Bedingungen nicht, ihre Inhalte an andere weiterzusenden. Prüfe das und die Regeln von Discord,
+bevor du fremde Inhalte teilst.
+
+## Entwicklung und Tests
+
+    cd bot && bun test && bunx tsc --noEmit
+    cd app && cargo test                      # Kern (läuft auch unter Linux; braucht CMake)
+    cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # Windows-Teil von Linux aus prüfen
+
+`app/core/examples/probe.rs` verhält sich wie die App (mit Testton) und prüft einen laufenden Bot:
+`RELAY_URL=ws://127.0.0.1:8790/relay RELAY_CODE=<aus /pair> cargo run -p relay-core --example probe`
+
+## Stand und Grenzen
+
+Geprüft unter Linux: Bot und Relay (Tests), Opus und Taktung, App-Kern gegen den echten Relay und Audio-Player inklusive Neustart des Bots,
+Windows-Code mit Compiler und Linter (Ziel `x86_64-pc-windows-gnu`), Oberfläche mit nachgestellter Tauri-Brücke.
+**Noch nicht geprüft:** die Verbindung zu Discord selbst, die Aufnahme unter echtem Windows und der Bau des Installers mit MSVC.
