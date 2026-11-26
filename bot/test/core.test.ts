@@ -61,7 +61,7 @@ test("Kopplung: Code nur einmal, läuft ab, verfällt nach Fehlversuchen; gespei
 });
 
 test("Konfiguration: fehlende oder falsche Angaben brechen verständlich ab; Standard ist nur lokal", () => {
-  const ok = { ENV_FILE: "/nicht/da", DISCORD_TOKEN: "x", DISCORD_GUILD_ID: "123456789012345678", DISCORD_OWNER_ID: "123456789012345679" };
+  const ok = { ENV_FILE: "/nicht/da", DISCORD_TOKEN: "x", DISCORD_OWNER_ID: "123456789012345679" };
   assert.equal(loadConfig({ ...ok }).host, "127.0.0.1");
   assert.throws(() => loadConfig({ ...ok, DISCORD_TOKEN: "" }), /DISCORD_TOKEN/);
   assert.throws(() => loadConfig({ ...ok, DISCORD_OWNER_ID: "ich" }), /DISCORD_OWNER_ID/);

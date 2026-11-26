@@ -8,7 +8,6 @@ services:
     restart: unless-stopped
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN:?in .env setzen}
-      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?in .env setzen}
       DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?in .env setzen}
       PUBLIC_URL: ${PUBLIC_URL:-}
       PORT: "8790"

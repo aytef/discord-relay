@@ -1,5 +1,6 @@
 import { generateDependencyReport } from "@discordjs/voice";
-import { ApplicationIntegrationType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, SlashCommandBuilder, type VoiceBasedChannel } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, type VoiceBasedChannel } from "discord.js";
+import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./commands.ts";
 import { loadConfig } from "./config.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createRelay } from "./relay.ts";
@@ -10,42 +11,42 @@ const config = loadConfig();
 const pairing = new Pairing(config.dataDir);
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 
+/** Auf allen Servern des Bots suchen; ein Konto ist immer nur in einem Sprachkanal. */
 async function ownerChannel(): Promise<VoiceBasedChannel | null> {
-  const guild = await client.guilds.fetch(config.guildId);
-  const state = guild.voiceStates.cache.get(config.ownerId);
-  return state?.channelId ? ((await guild.channels.fetch(state.channelId)) as VoiceBasedChannel | null) : null;
+  for (const guild of client.guilds.cache.values()) {
+    const channel = guild.voiceStates.cache.get(config.ownerId)?.channel;
+    if (channel) return channel;
+  }
+  return null;
 }
 const sink = createDiscordSink(ownerChannel);
 const relay = createRelay({ pairing, sink, host: config.host, port: config.port });
 
-const commands = [
-  ["join", "Kommt in deinen Sprachkanal"], ["leave", "Verlässt den Sprachkanal"], ["test", "Spielt einen kurzen Testton"],
-  ["pair", "Einmalcode, um die Companion-App zu koppeln"], ["unpair", "Gekoppelte App abmelden"], ["status", "Zustand anzeigen"],
-].map(([name, description]) => new SlashCommandBuilder().setName(name!).setDescription(description!)
-  .setContexts(InteractionContextType.Guild).setIntegrationTypes(ApplicationIntegrationType.GuildInstall).toJSON());
-
+const invite = (id: string) => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=3146752`;
+const register = createRegistrar(
+  (id) => id === GLOBAL ? client.application!.commands.set(globalCommands) : client.application!.commands.set(guildCommands, id),
+  (id) => id === GLOBAL || client.guilds.cache.has(id),
+  (id, e) => console.error(`Slash-Befehle (${id === GLOBAL ? "global" : `Server ${id}`}) nicht eingetragen: ${e.message}\nBot mit diesem Link (neu) einladen:\n${invite(client.application!.id)}\nNächster Versuch in 60 s.`),
+);
 client.once(Events.ClientReady, (c) => {
-  console.log(`Angemeldet als ${c.user.tag}.`);
-  // Scheitert das Eintragen, läuft der Bot weiter und versucht es erneut: ein Absturz brächte nur eine Anmeldeschleife
-  const register = async () => {
-    try {
-      await c.application.commands.set(commands, config.guildId);
-      console.log("Slash-Befehle für den Server eingetragen.");
-    } catch (e) {
-      console.error(`Slash-Befehle nicht eingetragen: ${(e as Error).message}\nBot mit diesem Link (neu) einladen, DISCORD_GUILD_ID prüfen:\n` +
-        `https://discord.com/oauth2/authorize?client_id=${c.application.id}&scope=bot%20applications.commands&permissions=3146752\nNächster Versuch in 60 s.`);
-      setTimeout(register, 60_000);
-    }
-  };
-  void register();
+  console.log(`Angemeldet als ${c.user.tag}, auf ${c.guilds.cache.size} Server(n). Weitere hinzufügen:\n${invite(c.application.id)}`);
+  for (const id of [GLOBAL, ...c.guilds.cache.keys()]) void register(id);
+});
+client.on(Events.GuildCreate, (guild) => void register(guild.id));
+// dem Besitzer folgen, auch auf einen anderen Server
+client.on(Events.VoiceStateUpdate, (before, after) => {
+  if (after.id !== config.ownerId || !after.channel || after.channelId === before.channelId) return;
+  sink.follow(after.channel).catch((e) => console.error(`Nachfolgen nicht möglich: ${(e as Error).message}`));
 });
 client.on(Events.Error, (e) => console.error(`Discord: ${e.message}`));
 
 client.on(Events.InteractionCreate, async (i) => {
-  if (!i.isChatInputCommand() || i.guildId !== config.guildId) return;
+  if (!i.isChatInputCommand()) return;
   const reply = (content: string) => i.deferred ? i.editReply(content) : i.reply({ content, flags: MessageFlags.Ephemeral });
   // nur der Besitzer: wer koppeln darf, darf in dessen Namen Ton senden
   if (i.user.id !== config.ownerId) return void reply("Dieser Bot gehört jemand anderem.");
+  // zusätzlich zur Beschränkung beim Eintragen: Discord zeigt alte Befehle noch eine Weile an
+  if (DM_ONLY.has(i.commandName) && i.inGuild()) return void reply("Das geht nur in der Direktnachricht an mich.");
   try {
     if (i.commandName === "pair") {
       const code = pairing.createCode();
