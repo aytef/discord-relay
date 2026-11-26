@@ -5,6 +5,7 @@ use crate::secret;
 use crate::settings::{Selection, Settings, SettingsFile};
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
 use relay_core::protocol::{check_url, Status};
+use relay_core::status_icon::Health;
 use relay_core::switch::Switch;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -59,6 +60,7 @@ pub struct TrayState {
     pub streaming: bool,
     pub can_toggle: bool,
     pub in_channel: bool,
+    pub health: Health,
 }
 
 impl Engine {
@@ -139,11 +141,13 @@ impl Engine {
 
     pub fn tray_state(&self) -> TrayState {
         let streaming = self.capture.switch.running();
+        let link = self.link.lock().unwrap();
         TrayState {
+            health: Health::of(link.state, link.bot.channel.as_deref()),
             streaming,
             can_toggle: streaming
                 || (self.paired.load(Ordering::Relaxed) && self.settings.selection.is_some()),
-            in_channel: self.link.lock().unwrap().bot.channel.is_some(),
+            in_channel: link.bot.channel.is_some(),
         }
     }
 

@@ -94,6 +94,7 @@ Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Star
    nächsten Start zurückgegeben (bleibt doch etwas leise oder stumm: Lautstärkemixer).
 4. Das Fenster hat eine feste Größe und eigene Knöpfe zum Minimieren und Schließen. **Schließen legt die App in den Infobereich**, sie sendet weiter. Dort:
    Linksklick zeigt das Fenster, Rechtsklick das Menü (Fenster anzeigen, Start/Stopp, Kanal verlassen, **Beenden**). Ein zweiter Start holt nur das Fenster hervor.
+   Der Punkt am Symbol zeigt den Stand: **grün** verbunden und im Sprachkanal, **gelb** verbunden ohne Sprachkanal, **rot** keine Verbindung.
 4. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
 
 Verzögerung: Der Bot puffert etwa 120 ms gegen Netzschwankungen (höchstens 500 ms, dann wird Altes verworfen); dazu kommen Netz und Discord.

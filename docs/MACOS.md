@@ -6,6 +6,7 @@ Machbar. Bot, Protokoll, `app/core` und Oberfläche bleiben; neu sind Aufnahme, 
 ([CATapMuteBehavior](https://developer.apple.com/documentation/coreaudio/catapmutebehavior.md)). Der Umweg mit 0,1 % und Verstärkung entfällt, `mute.rs` bleibt Windows-Sache.
 
 ## Voraussetzungen
+- Zielgerät: MacBook Pro mit M2 Max, also nur `aarch64-apple-darwin` (kein Intel-/Universal-Build nötig).
 - Prozess-Taps ab macOS 14.2 laut [coreaudio-Crate](https://docs.rs/crate/coreaudio/0.3.3); das Beispiel [AudioCap](https://github.com/insidegui/AudioCap) nennt 14.4. Vorschlag: **14.4 als Minimum**.
 - Ein Mac zum Bauen und Testen. Auf dem VPS lässt sich der macOS-Teil nicht prüfen.
 
@@ -25,4 +26,4 @@ Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
    Für dich allein reicht ein selbst gebautes, lokal signiertes Programm; Notarisierung (bezahltes Apple-Entwicklerkonto) erst zum Weitergeben.
 
 ## Offene Fragen
-- macOS-Version und Prozessorarchitektur deines Macs?
+- macOS-Version des Macs? (mindestens 14.4)

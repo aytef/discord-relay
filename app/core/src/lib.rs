@@ -5,4 +5,5 @@ pub mod audio;
 pub mod client;
 pub mod mute;
 pub mod protocol;
+pub mod status_icon;
 pub mod switch;

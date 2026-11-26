@@ -1,7 +1,9 @@
 //! Symbol im Infobereich. Das Fenster lässt sich schließen, die App läuft dort weiter; beendet wird sie über das Menü.
 use crate::engine::Engine;
+use relay_core::status_icon::{with_dot, Health};
 use std::sync::Mutex;
 use std::time::Duration;
+use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Manager, Wry};
@@ -28,7 +30,7 @@ pub fn install(app: &App) -> tauri::Result<()> {
     );
     let menu = Menu::with_items(app, &[&show, &above, &toggle, &leave, &below, &quit])?;
 
-    let mut tray = TrayIconBuilder::with_id(ID)
+    let tray = TrayIconBuilder::with_id(ID)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .tooltip("Discord Relay")
@@ -57,16 +59,19 @@ pub fn install(app: &App) -> tauri::Result<()> {
                 show_window(tray.app_handle());
             }
         });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)?;
+    tray.icon(status_icon(Health::Offline)).build(app)?;
 
     keep_current(app.handle().clone(), toggle, leave);
     Ok(())
 }
 
-/// Hält Menü und Hinweistext aktuell, auch bei verstecktem Fenster.
+fn status_icon(health: Health) -> Image<'static> {
+    let base = tauri::include_image!("icons/tray.png");
+    let (width, height) = (base.width(), base.height());
+    Image::new_owned(with_dot(base.rgba(), width, height, health), width, height)
+}
+
+/// Hält Symbol, Menü und Hinweistext aktuell, auch bei verstecktem Fenster.
 fn keep_current(app: AppHandle, toggle: MenuItem<Wry>, leave: MenuItem<Wry>) {
     std::thread::spawn(move || {
         let mut shown = None;
@@ -88,11 +93,12 @@ fn keep_current(app: AppHandle, toggle: MenuItem<Wry>, leave: MenuItem<Wry>) {
             let _ = toggle.set_enabled(state.can_toggle);
             let _ = leave.set_enabled(state.in_channel);
             if let Some(tray) = app.tray_by_id(ID) {
-                let _ = tray.set_tooltip(Some(if state.streaming {
-                    "Discord Relay: läuft"
-                } else {
-                    "Discord Relay"
-                }));
+                let _ = tray.set_icon(Some(status_icon(state.health)));
+                let running = if state.streaming { ", läuft" } else { "" };
+                let _ = tray.set_tooltip(Some(format!(
+                    "Discord Relay: {}{running}",
+                    state.health.label()
+                )));
             }
         }
     });
