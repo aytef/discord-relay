@@ -1,4 +1,6 @@
 import { Play, Square } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { Snapshot } from "@/lib/relay";
 import { cn } from "@/lib/utils";
 
@@ -16,9 +18,21 @@ function Level({ value }: { value: number }) {
   );
 }
 
-export function Transport({ state, onToggle }: { state: Snapshot; onToggle: () => void }) {
+type Props = { state: Snapshot; onToggle: () => void; onLeave: () => void; onUnpair: () => void };
+
+export function Transport({ state, onToggle, onLeave, onUnpair }: Props) {
+  const [confirming, setConfirming] = useState(false);
+  // die Rückfrage vor dem Entkoppeln verfällt von selbst
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = setTimeout(() => setConfirming(false), 5000);
+    return () => clearTimeout(timer);
+  }, [confirming]);
   const { streaming, link, settings, level } = state;
-  const channel = link.bot.channel ? `${link.bot.streaming ? "spielt in" : "bot ist in"} „${link.bot.channel}“` : streaming ? "verbinde mit deinem sprachkanal …" : "tritt in discord einem sprachkanal bei und drück start.";
+  const bot = link.bot;
+  // eine Zeile, die je nach Lage Hilfe oder Messwerte zeigt; der Kanal selbst steht in der Fußzeile
+  const stats = bot.streaming ? `puffer ${bot.buffered * 20} ms · aussetzer ${bot.underruns} · verworfen ${bot.dropped}` : "";
+  const hint = bot.channel ? "" : streaming ? "verbinde mit deinem sprachkanal …" : "tritt in discord einem sprachkanal bei und drück start.";
   return (
     <section className="flex flex-col items-center border-b px-4 py-3">
       <button type="button" id="toggle" aria-label={streaming ? "stopp" : "start"} disabled={!streaming && !settings.selection} onClick={onToggle}
@@ -29,7 +43,12 @@ export function Transport({ state, onToggle }: { state: Snapshot; onToggle: () =
       </button>
       <p id="toggle-text" className="mt-2.5 font-mono text-xs tracking-[0.12em] uppercase">{streaming ? (link.bot.streaming ? "läuft" : "startet …") : "start"}</p>
       <Level value={streaming ? level : 0} />
-      <p id="channel" className="mt-1.5 text-center text-xs text-muted-foreground">{channel}</p>
+      <p id={stats ? "stats" : "hint"} className={cn("mt-1.5 min-h-[18px] text-center text-muted-foreground", stats ? "font-mono text-[11px]" : "text-xs")}>{stats || hint}</p>
+      <div className="mt-1.5 flex w-full gap-2">
+        <Button id="leave" variant="outline" className="flex-1 font-mono text-xs" disabled={!bot.channel} onClick={onLeave}>kanal verlassen</Button>
+        <Button id="unpair" variant={confirming ? "destructive" : "outline"} className="flex-1 font-mono text-xs" title="Zum erneuten Koppeln brauchst du einen neuen Code aus /pair."
+          onClick={() => { if (!confirming) return setConfirming(true); setConfirming(false); onUnpair(); }}>{confirming ? "wirklich entkoppeln?" : "entkoppeln"}</Button>
+      </div>
     </section>
   );
 }
