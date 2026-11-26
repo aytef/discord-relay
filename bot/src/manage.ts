@@ -1,8 +1,9 @@
-// Benutzerverwaltung komplett über Embeds: erreichbar über „Benutzer verwalten“ unter /relay, nur für den Verwalter in der DM.
+// Verwalter-Optionen komplett über Embeds: Knöpfe unter /relay (Benutzer verwalten, Serverfolgen), nur für den Verwalter in der DM.
 import { MessageFlags, type ButtonInteraction, type Client, type Guild, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction } from "discord.js";
 import { MAX_ALLOWED, type Access } from "./access.ts";
 import { USERS, addUserModal, usersMessage, type relayPanel } from "./embeds.ts";
 import { findUsers, type Candidate, type Directory } from "./lookup.ts";
+import type { Settings } from "./settings.ts";
 
 const candidate = (m: GuildMember): Candidate => ({ id: m.id, username: m.user.username, name: m.displayName, bot: m.user.bot });
 /** Beides geht ohne die privilegierte Berechtigung „Server Members“. */
@@ -14,6 +15,7 @@ const directory = (guild: Guild): Directory => ({
 type Options = {
   client: Client;
   access: Access;
+  settings: Settings;
   /** Freischaltung entziehen samt Abmelden; `false`, wenn es keine gab */
   remove: (userId: string) => boolean;
   /** Antwort für „Zurück zum Status“ */
@@ -22,7 +24,7 @@ type Options = {
 
 export type ManageInteraction = ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
 
-export function createManagement({ client, access, remove, panel }: Options) {
+export function createManagement({ client, access, settings, remove, panel }: Options) {
   const directories = () => [...client.guilds.cache.values()].map(directory);
   const view = (v: Parameters<typeof usersMessage>[1] = {}) => ({ ...usersMessage(access.list(), v), allowedMentions: { parse: [] as never[] } });
 
@@ -43,6 +45,10 @@ export function createManagement({ client, access, remove, panel }: Options) {
       if (i.customId === USERS.open) await i.update(view());
       else if (i.customId === USERS.back) await i.update(panel(i.user.id));
       else if (i.customId === USERS.add) await i.showModal(addUserModal());
+      else if (i.customId === USERS.follow) {
+        settings.setFollowServers(!settings.followServers);
+        await i.update(panel(i.user.id));
+      }
     } else if (i.isStringSelectMenu()) {
       const id = i.values[0]!;
       if (i.customId === USERS.remove) {

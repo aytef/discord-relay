@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Access, MAX_ALLOWED } from "../src/access.ts";
 import { BUSY, createArbiter, type Voice } from "../src/arbiter.ts";
 import { USERS, addUserModal, relayPanel, usersMessage } from "../src/embeds.ts";
+import { Settings } from "../src/settings.ts";
 import { findUsers, type Candidate, type Directory } from "../src/lookup.ts";
 import { createPresence, presenceFor } from "../src/presence.ts";
 
@@ -128,12 +129,33 @@ describe("wem der Bot gehört", () => {
 });
 
 describe("Verwaltung über Embeds", () => {
-  test("den Knopf dazu sieht nur der Verwalter, alle Knöpfe passen in eine Reihe", () => {
+  test("die Verwalter-Knöpfe sieht nur der Verwalter, höchstens 5 je Reihe", () => {
     const state = { paired: true, connected: true, sending: false, channel: null, buffered: 0, dropped: 0, underruns: 0 };
-    const ids = (manager: boolean) => relayPanel({ ...state, manager }, 0).components[0]!.toJSON().components.map((c: any) => c.custom_id);
-    expect(ids(true)).toContain(USERS.open);
-    expect(ids(false)).not.toContain(USERS.open);
-    expect(ids(true).length).toBeLessThanOrEqual(5);
+    const rows = (manager: boolean) => relayPanel({ ...state, manager }, 0).components.map((r) => r.toJSON().components.map((c: any) => c.custom_id));
+    expect(rows(true)[1]).toEqual([USERS.open, USERS.follow]);
+    expect(rows(false).flat().filter((id) => id.startsWith("users:"))).toEqual([]);
+    expect(rows(true).every((r) => r.length <= 5)).toBe(true);
+  });
+
+  test("Serverfolgen: Beschriftung und Anzeige folgen dem Stand, andere sehen nichts davon", () => {
+    const state = { paired: true, connected: true, sending: false, channel: null, buffered: 0, dropped: 0, underruns: 0 };
+    const look = (followServers: boolean, manager = true) => {
+      const p = relayPanel({ ...state, manager, followServers }, 0);
+      return [p.embeds[0]!.toJSON().fields!.find((f) => f.name === "Serverfolgen")?.value, (p.components[1]?.toJSON().components[1] as any)?.label];
+    };
+    expect(look(true)).toEqual(["an", "Serverfolgen ausschalten"]);
+    expect(look(false)).toEqual(["aus", "Serverfolgen einschalten"]);
+    expect(look(false, false)).toEqual([undefined, undefined]);
+  });
+
+  test("Serverfolgen ist anfangs an und übersteht den Neustart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "settings-"));
+    const settings = new Settings(dir);
+    expect(settings.followServers).toBe(true);
+    settings.setFollowServers(false);
+    expect(new Settings(dir).followServers).toBe(false);
+    settings.setFollowServers(true);
+    expect(new Settings(dir).followServers).toBe(true);
   });
 
   test("Eingabefenster lässt sich so an Discord schicken", () => {

@@ -95,6 +95,32 @@ describe("Befehle eintragen", () => {
   });
 });
 
+describe("Serverfolgen abschaltbar", () => {
+  test("aus: Kanalwechsel auf demselben Server ja, anderer Server nein; Umschalten wirkt sofort", async () => {
+    const d = fakeDiscord();
+    let on = false;
+    const voice = createVoice(() => {}, d.connect, () => on);
+    await voice.start(channel("a1", "A"));
+    await voice.follow(channel("a2", "A"));
+    await voice.follow(channel("b1", "B"));
+    expect(d.channels()).toEqual(["a2"]);
+    expect(voice.busy()).toBe(true);
+    on = true;
+    await voice.follow(channel("b1", "B"));
+    expect(d.channels()).toEqual(["b1"]);
+    voice.leave();
+  });
+
+  test("aus: ein ausdrücklicher Start oder Beitritt holt den Bot trotzdem auf den anderen Server", async () => {
+    const d = fakeDiscord();
+    const voice = createVoice(() => {}, d.connect, () => false);
+    await voice.join(channel("a1", "A"));
+    await voice.start(channel("b1", "B"));
+    expect(d.channels()).toEqual(["b1"]);
+    voice.leave();
+  });
+});
+
 describe("Befehlsaufteilung", () => {
   const contexts = (list: typeof globalCommands) => Object.fromEntries(list.map((c) => [c.name, [...(c.contexts ?? [])].sort()]));
   test("koppeln nur per DM, Sprachbefehle nur auf Servern, kein Name doppelt", () => {

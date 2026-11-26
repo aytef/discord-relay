@@ -28,8 +28,10 @@ export const BUTTON = { pair: "relay:pair", unpair: "relay:unpair", refresh: "re
 export type RelayState = { paired: boolean; connected: boolean; sending: boolean; channel: string | null; buffered: number; dropped: number; underruns: number;
   /** Wer sonst gerade sendet (Benutzer-Kennung) */
   busyBy?: string | null;
-  /** zeigt dem Verwalter den Knopf zur Benutzerverwaltung */
+  /** zeigt dem Verwalter seine Optionen */
   manager?: boolean;
+  /** Stand der Option „Serverfolgen“ (nur für den Verwalter) */
+  followServers?: boolean;
 };
 
 /** Antwort auf /relay: Zustand auf einen Blick, darunter Koppeln, Entkoppeln und Aktualisieren. `now` in Millisekunden. */
@@ -52,8 +54,17 @@ export function relayPanel(s: RelayState, now: number) {
     button(BUTTON.unpair, "Entkoppeln", ButtonStyle.Danger).setDisabled(!s.paired),
     button(BUTTON.refresh, "Aktualisieren", ButtonStyle.Secondary),
   );
-  if (s.manager) row.addComponents(button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary));
-  return { embeds: [embed], components: [row] };
+  const rows = [row];
+  if (s.manager) {
+    const on = s.followServers !== false;
+    embed.addFields(field("Serverfolgen", on ? "an" : "aus"));
+    // eigene Reihe: so sind die Verwalter-Optionen von den eigenen Knöpfen getrennt
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+      button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary),
+      button(USERS.follow, on ? "Serverfolgen ausschalten" : "Serverfolgen einschalten", on ? ButtonStyle.Secondary : ButtonStyle.Success),
+    ));
+  }
+  return { embeds: [embed], components: rows };
 }
 
 export function unpairedEmbed(wasPaired: boolean) {
@@ -75,8 +86,8 @@ export function pairedMessage(now: number) {
   return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(show)] };
 }
 
-/** Kennungen der Benutzerverwaltung (nur für den Verwalter). */
-export const USERS = { open: "users:open", add: "users:add", remove: "users:remove", pick: "users:pick", back: "users:back", modal: "users:modal", input: "users:input" } as const;
+/** Kennungen der Verwalter-Optionen (nur für den Verwalter). */
+export const USERS = { open: "users:open", add: "users:add", remove: "users:remove", pick: "users:pick", back: "users:back", follow: "users:follow", modal: "users:modal", input: "users:input" } as const;
 
 type UsersView = {
   /** Ergebnis der letzten Aktion */

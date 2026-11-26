@@ -8,7 +8,7 @@ const IDLE_LEAVE_MS = 5 * 60_000;
  * Die Sprachverbindung des Bots; es gibt immer höchstens eine, auf welchem Server auch immer. Wem sie gerade gehört,
  * entscheidet arbiter.ts. `connect` ist nur für Tests austauschbar.
  */
-export function createVoice(log: (m: string) => void = console.log, connect: typeof joinVoiceChannel = joinVoiceChannel) {
+export function createVoice(log: (m: string) => void = console.log, connect: typeof joinVoiceChannel = joinVoiceChannel, followServers: () => boolean = () => true) {
   const live = createLivePlayer();
   let connection: VoiceConnection | null = null, channelName: string | null = null, playing = false;
   let idle: NodeJS.Timeout | undefined;
@@ -66,6 +66,8 @@ export function createVoice(log: (m: string) => void = console.log, connect: typ
     return inTurn(async () => {
       // inzwischen weitergezogen (der letzte Wechsel gewinnt) oder /leave
       if (followTarget !== channel.id || !connection || connection.joinConfig.channelId === channel.id) return;
+      // abschaltbar ist nur das Folgen von selbst: ein neuer Start oder /join holt den Bot weiterhin auf jeden Server
+      if (connection.joinConfig.guildId !== channel.guild.id && !followServers()) return;
       await enter(channel);
       log(`Ich folge nach „${channel.name}“ (${channel.guild.name}).`);
     });

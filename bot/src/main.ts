@@ -10,12 +10,14 @@ import { createPairingNotice } from "./notice.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createPresence } from "./presence.ts";
 import { createRelay } from "./relay.ts";
+import { Settings } from "./settings.ts";
 import { testTone } from "./tone.ts";
 import { createVoice } from "./voice.ts";
 
 const config = loadConfig();
 const access = new Access(config.dataDir, config.ownerId);
 const pairing = new Pairing(config.dataDir, config.ownerId);
+const settings = new Settings(config.dataDir);
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 
 /** Auf allen Servern des Bots suchen; ein Konto ist immer nur in einem Sprachkanal. */
@@ -26,7 +28,7 @@ async function channelOf(userId: string): Promise<VoiceBasedChannel | null> {
   }
   return null;
 }
-const arbiter = createArbiter({ voice: createVoice(), channelOf, isOwner: (id) => access.isOwner(id), onTaken: (id) => relay.taken(id) });
+const arbiter = createArbiter({ voice: createVoice(console.log, undefined, () => settings.followServers), channelOf, isOwner: (id) => access.isOwner(id), onTaken: (id) => relay.taken(id) });
 const relay = createRelay({
   pairing, sink: arbiter, host: config.host, port: config.port,
   allowed: (id) => access.has(id),
@@ -53,7 +55,7 @@ function noticeFor(userId: string) {
 
 const newPairing = (userId: string) => ({ embeds: [pairingEmbed(pairing.createCode(userId), Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral } as const);
 const panel = (userId: string) => relayPanel({
-  ...arbiter.status(userId), paired: pairing.paired(userId), connected: relay.connected(userId), sending: arbiter.sending(userId), busyBy: arbiter.busyBy(userId), manager: access.isOwner(userId),
+  ...arbiter.status(userId), paired: pairing.paired(userId), connected: relay.connected(userId), sending: arbiter.sending(userId), busyBy: arbiter.busyBy(userId), manager: access.isOwner(userId), followServers: settings.followServers,
 }, Date.now());
 /** Abmelden und sagen, ob es etwas abzumelden gab. */
 const unpair = (userId: string) => {
@@ -71,7 +73,7 @@ function removeUser(userId: string): boolean {
   return true;
 }
 
-const manage = createManagement({ client, access, remove: removeUser, panel });
+const manage = createManagement({ client, access, settings, remove: removeUser, panel });
 const presence = createPresence({
   occupant: () => arbiter.occupant(),
   nameOf: async (id) => (await client.users.fetch(id)).displayName,

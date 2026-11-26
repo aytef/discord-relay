@@ -55,6 +55,9 @@ wird ihre App sofort abgemeldet.
 
 **Statusanzeige** am Bot: grün „Frei“, rot „Besetzt: Anzeigename“. Besetzt heißt, jemand sendet gerade. Das sehen **alle** auf den Servern des Bots.
 
+**Serverfolgen** (nur Verwalter, Knopf unter `/relay`, gilt für alle, anfangs an): Aus heißt, der Bot folgt von selbst nur noch bei Kanalwechseln auf
+demselben Server. Ein neuer Start in der App oder `/join` holt ihn weiterhin auf jeden Server.
+
 Es gibt **nur eine Sprachverbindung**:
 - Während jemand sendet, werden andere abgewiesen; **nur der Verwalter kann übernehmen** (nur wenn er selbst in einem Sprachkanal ist).
 - Sendet niemand, bekommt den Bot, wer als Nächstes startet oder `/join` ausführt. Er folgt immer nur dieser Person.
