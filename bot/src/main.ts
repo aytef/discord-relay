@@ -2,7 +2,7 @@ import { generateDependencyReport } from "@discordjs/voice";
 import { Client, Events, GatewayIntentBits, MessageFlags, type ButtonInteraction, type VoiceBasedChannel } from "discord.js";
 import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./commands.ts";
 import { loadConfig } from "./config.ts";
-import { BUTTON, pairedEmbed, pairingEmbed, relayPanel, unpairedEmbed } from "./embeds.ts";
+import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "./embeds.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createRelay } from "./relay.ts";
 import { testTone } from "./tone.ts";
@@ -23,7 +23,7 @@ async function ownerChannel(): Promise<VoiceBasedChannel | null> {
 const sink = createDiscordSink(ownerChannel);
 const relay = createRelay({
   pairing, sink, host: config.host, port: config.port,
-  onPaired: () => void client.users.send(config.ownerId, { embeds: [pairedEmbed(Date.now())] }).catch((e) => console.error(`Bestätigung per DM nicht möglich: ${(e as Error).message}`)),
+  onPaired: () => void client.users.send(config.ownerId, pairedMessage(Date.now())).catch((e) => console.error(`Bestätigung per DM nicht möglich: ${(e as Error).message}`)),
 });
 
 const newPairing = () => ({ embeds: [pairingEmbed(pairing.createCode(), Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral } as const);
@@ -59,6 +59,8 @@ async function onButton(i: ButtonInteraction) {
   if (i.user.id !== config.ownerId) return void (await i.reply({ content: "Dieser Bot gehört jemand anderem.", flags: MessageFlags.Ephemeral }));
   if (i.inGuild()) return void (await i.reply({ content: "Das geht nur in der Direktnachricht an mich.", flags: MessageFlags.Ephemeral }));
   if (i.customId === BUTTON.pair) await i.reply(newPairing());
+  // als eigene Nachricht, damit die Bestätigung stehen bleibt
+  else if (i.customId === BUTTON.show) await i.reply({ ...panel(), flags: MessageFlags.Ephemeral });
   else if (i.customId === BUTTON.refresh) await i.update(panel());
   else if (i.customId === BUTTON.unpair) {
     const result = unpair();

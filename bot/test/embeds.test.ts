@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BUTTON, pairedEmbed, pairingEmbed, relayPanel, unpairedEmbed } from "../src/embeds.ts";
+import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "../src/embeds.ts";
 
 test("Kopplungs-Embed: Code und Adresse kopierbar, Ablauf als Discord-Zeitstempel", () => {
   const embed = pairingEmbed("ABCD-2345", 1_800_000_300_500, "wss://musik.example.org/relay").toJSON();
@@ -32,5 +32,7 @@ test("Panel: Entkoppeln nur, wenn etwas gekoppelt ist", () => {
 test("Entkoppeln und Bestätigung als Embed", () => {
   expect(unpairedEmbed(true).toJSON().title).toBe("App entkoppelt");
   expect(unpairedEmbed(false).toJSON().title).toBe("Keine App gekoppelt");
-  expect(pairedEmbed(0).toJSON().title).toBe("App erfolgreich gekoppelt");
+  const done = pairedMessage(0);
+  expect(done.embeds[0]!.toJSON().title).toBe("App erfolgreich gekoppelt");
+  expect(done.components[0]!.toJSON().components.map((c: any) => [c.custom_id, c.label])).toEqual([[BUTTON.show, "Relay-Status anzeigen"]]);
 });

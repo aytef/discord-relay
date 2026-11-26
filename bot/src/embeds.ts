@@ -21,7 +21,7 @@ export function pairingEmbed(code: string, expiresAt: number, publicUrl: string)
 }
 
 /** Kennungen der Knöpfe. Sie wirken auch an Nachrichten, die vor einem Neustart des Bots verschickt wurden. */
-export const BUTTON = { pair: "relay:pair", unpair: "relay:unpair", refresh: "relay:refresh" } as const;
+export const BUTTON = { pair: "relay:pair", unpair: "relay:unpair", refresh: "relay:refresh", show: "relay:show" } as const;
 
 export type RelayState = { paired: boolean; connected: boolean; sending: boolean; channel: string | null; buffered: number; dropped: number; underruns: number };
 
@@ -55,11 +55,13 @@ export function unpairedEmbed(wasPaired: boolean) {
 }
 
 /** Nachricht, sobald die App den Code eingelöst hat. */
-export function pairedEmbed(now: number) {
-  return new EmbedBuilder()
+export function pairedMessage(now: number) {
+  const embed = new EmbedBuilder()
     .setColor(GREEN)
     .setTitle("App erfolgreich gekoppelt")
     .setDescription("Die Companion-App ist verbunden. Tritt einem Sprachkanal bei und drücke in der App auf Start.")
     .setFooter({ text: "Warst du das nicht? Mit /unpair sofort abmelden." })
     .setTimestamp(now);
+  const show = new ButtonBuilder().setCustomId(BUTTON.show).setLabel("Relay-Status anzeigen").setStyle(ButtonStyle.Primary);
+  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(show)] };
 }
