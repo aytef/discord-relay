@@ -3,7 +3,7 @@ import { VoiceConnectionStatus } from "@discordjs/voice";
 import { EventEmitter } from "node:events";
 import { InteractionContextType } from "discord.js";
 import { DM_ONLY, createRegistrar, globalCommands, guildCommands } from "../src/commands.ts";
-import { createDiscordSink } from "../src/voice.ts";
+import { createVoice } from "../src/voice.ts";
 
 /** Nachbau wie in der Bibliothek: je Server eine Verbindung, ein erneuter Beitritt dort liefert dasselbe Objekt. */
 function fakeDiscord() {
@@ -26,12 +26,12 @@ function fakeDiscord() {
   return { open, joins, connect, channels: () => [...open.values()].map((c) => c.joinConfig.channelId) };
 }
 const channel = (id: string, guild: string, joinable = true) => ({ id, name: id, joinable, guild: { id: guild, name: guild, voiceAdapterCreator: () => ({}) } }) as any;
-const setup = () => { const d = fakeDiscord(); return { d, sink: createDiscordSink(async () => channel("a1", "A"), () => {}, d.connect) }; };
+const setup = () => { const d = fakeDiscord(); return { d, sink: createVoice(() => {}, d.connect) }; };
 
 describe("dem Besitzer folgen", () => {
   test("auch auf einen anderen Server, mit nur einer Verbindung", async () => {
     const { d, sink } = setup();
-    await sink.start();
+    await sink.start(channel("a1", "A"));
     await sink.follow(channel("b1", "B"));
     expect(d.channels()).toEqual(["b1"]);
     expect(sink.status().channel).toBe("b1");
@@ -71,7 +71,7 @@ describe("dem Besitzer folgen", () => {
 
   test("ohne Rechte im Ziel bleibt er, wo er ist", async () => {
     const { d, sink } = setup();
-    await sink.start();
+    await sink.start(channel("a1", "A"));
     await expect(sink.follow(channel("b1", "B", false))).rejects.toThrow("nicht betreten");
     expect(d.channels()).toEqual(["a1"]);
     expect(sink.busy()).toBe(true);

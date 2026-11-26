@@ -25,11 +25,14 @@ Bot → App: `ready` bzw. `status` (alle 2 s und nach Befehlen):
 `{"type":"status","streaming":true,"channel":"Lounge","buffered":6,"dropped":0,"underruns":0}`.
 Fehler: `{"type":"error","code":"…","message":"…"}`.
 
+Der Schlüssel gehört zu einem Benutzer; mehrere Benutzer können gleichzeitig verbunden sein. `channel` und die Messwerte sieht nur, wem der Bot gerade
+gehört. Übernimmt der Verwalter den Bot, während die App sendet, kommt erst `status` mit `streaming:false`, dann `error` mit `code:"taken"`.
+
 | Schließcode | Bedeutung | App soll neu verbinden? |
 |---|---|---|
 | 4000 | Protokollfehler / falsche Version | nein |
 | 4001 | nicht (mehr) berechtigt, falscher Code | nein, neu koppeln |
-| 4002 | ein anderes Gerät hat übernommen | nein |
+| 4002 | ein anderes Gerät **desselben Benutzers** hat übernommen | nein |
 | 4003 | Anmeldung zu spät | ja |
 | alles andere | Netz, Neustart, Proxy | ja, mit wachsender Pause |
 

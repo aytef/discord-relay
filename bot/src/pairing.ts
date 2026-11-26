@@ -1,8 +1,8 @@
 // Kopplung: /pair liefert einen kurzen Einmalcode, die App tauscht ihn gegen einen langen Schlüssel.
-// Gespeichert wird nur dessen Hash. Es gibt genau ein gekoppeltes Gerät.
+// Gespeichert wird nur dessen Hash. Jeder Benutzer hat genau ein gekoppeltes Gerät.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, writeJson } from "./store.ts";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ohne leicht verwechselbare Zeichen
 export const CODE_TTL_MS = 5 * 60_000;
@@ -13,42 +13,69 @@ const same = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(
 const normalize = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export class Pairing {
-  private code: { hash: Buffer; expires: number; wrong: number } | null = null;
-  private readonly dir: string;
+  /** je Benutzer höchstens ein offener Code */
+  private readonly codes = new Map<string, { hash: Buffer; expires: number; wrong: number }>();
+  private readonly file: string;
+  private readonly ownerId: string;
   private readonly now: () => number;
 
-  constructor(dir: string, now: () => number = Date.now) { this.dir = dir; this.now = now; }
-  private get file() { return join(this.dir, "pairing.json"); }
+  constructor(dir: string, ownerId: string, now: () => number = Date.now) {
+    this.file = join(dir, "pairing.json");
+    this.ownerId = ownerId;
+    this.now = now;
+  }
 
-  /** Neuer Code; ein früherer wird ungültig. */
-  createCode(): string {
+  /** Benutzer → Hash seines Schlüssels. */
+  private load(): Record<string, string> {
+    const saved = readJson(this.file);
+    // früheres Format mit nur einem Gerät: das war das des Verwalters
+    if (typeof saved?.tokenHash === "string") return { [this.ownerId]: saved.tokenHash };
+    return saved?.users && typeof saved.users === "object" ? { ...saved.users } : {};
+  }
+
+  /** Neuer Code für diesen Benutzer; sein früherer wird ungültig. */
+  createCode(userId: string): string {
     const raw = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-    this.code = { hash: hash(raw), expires: this.now() + CODE_TTL_MS, wrong: 0 };
+    this.codes.set(userId, { hash: hash(raw), expires: this.now() + CODE_TTL_MS, wrong: 0 });
     return `${raw.slice(0, 4)}-${raw.slice(4)}`;
   }
 
-  /** Code einlösen: liefert den Schlüssel genau einmal, sonst null. Nach einigen Fehlversuchen verfällt der Code. */
-  redeem(input: string): string | null {
-    const c = this.code;
-    if (!c || this.now() > c.expires) return null;
-    if (!same(hash(normalize(input)), c.hash)) {
-      if (++c.wrong >= MAX_WRONG) this.code = null;
+  /**
+   * Code einlösen: liefert den Schlüssel genau einmal, sonst null. Ein falscher Versuch lässt sich keinem Benutzer zuordnen und
+   * zählt deshalb für alle offenen Codes; nach einigen verfallen sie.
+   */
+  redeem(input: string): { userId: string; token: string } | null {
+    const tried = hash(normalize(input));
+    let userId: string | null = null;
+    for (const [id, code] of this.codes) {
+      if (this.now() > code.expires) this.codes.delete(id);
+      else if (same(tried, code.hash)) userId = id;
+    }
+    if (userId === null) {
+      for (const [id, code] of this.codes) if (++code.wrong >= MAX_WRONG) this.codes.delete(id);
       return null;
     }
-    this.code = null;
+    this.codes.delete(userId);
     const token = randomBytes(32).toString("base64url");
-    mkdirSync(this.dir, { recursive: true });
-    const next = `${this.file}.new`;
-    writeFileSync(next, JSON.stringify({ tokenHash: hash(token).toString("hex") }), { mode: 0o600 });
-    chmodSync(next, 0o600);
-    renameSync(next, this.file);
-    return token;
+    writeJson(this.file, { users: { ...this.load(), [userId]: hash(token).toString("hex") } });
+    return { userId, token };
   }
 
-  verify(token: string): boolean {
-    try { return same(hash(token), Buffer.from(JSON.parse(readFileSync(this.file, "utf8")).tokenHash, "hex")); }
-    catch { return false; }
+  /** Wessen Schlüssel ist das? */
+  verify(token: string): string | null {
+    const given = hash(token);
+    let found: string | null = null;
+    for (const [id, stored] of Object.entries(this.load())) if (same(given, Buffer.from(String(stored), "hex"))) found = id;
+    return found;
   }
-  get paired() { try { return !!JSON.parse(readFileSync(this.file, "utf8")).tokenHash; } catch { return false; } }
-  revoke() { this.code = null; rmSync(this.file, { force: true }); }
+
+  paired(userId: string) { return !!this.load()[userId]; }
+
+  revoke(userId: string) {
+    this.codes.delete(userId);
+    const users = this.load();
+    if (!(userId in users)) return;
+    delete users[userId];
+    writeJson(this.file, { users });
+  }
 }

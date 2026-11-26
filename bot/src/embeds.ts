@@ -1,4 +1,6 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, LabelBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { MAX_ALLOWED, type AllowedUser } from "./access.ts";
+import type { Candidate } from "./lookup.ts";
 
 const ACCENT = 0x6a4fd0; // Lila aus dem Theme der App
 // wie die Punkte am Tray-Symbol der App
@@ -23,7 +25,12 @@ export function pairingEmbed(code: string, expiresAt: number, publicUrl: string)
 /** Kennungen der Knöpfe. Sie wirken auch an Nachrichten, die vor einem Neustart des Bots verschickt wurden. */
 export const BUTTON = { pair: "relay:pair", unpair: "relay:unpair", refresh: "relay:refresh", show: "relay:show" } as const;
 
-export type RelayState = { paired: boolean; connected: boolean; sending: boolean; channel: string | null; buffered: number; dropped: number; underruns: number };
+export type RelayState = { paired: boolean; connected: boolean; sending: boolean; channel: string | null; buffered: number; dropped: number; underruns: number;
+  /** Wer sonst gerade sendet (Benutzer-Kennung) */
+  busyBy?: string | null;
+  /** zeigt dem Verwalter den Knopf zur Benutzerverwaltung */
+  manager?: boolean;
+};
 
 /** Antwort auf /relay: Zustand auf einen Blick, darunter Koppeln, Entkoppeln und Aktualisieren. `now` in Millisekunden. */
 export function relayPanel(s: RelayState, now: number) {
@@ -37,6 +44,7 @@ export function relayPanel(s: RelayState, now: number) {
       field("Gekoppelt", yesNo(s.paired)), field("App verbunden", yesNo(s.connected)), field("Sendet", yesNo(s.sending)),
       field("Sprachkanal", s.channel?.slice(0, 100) || "–"),
     );
+  if (s.busyBy) embed.addFields(field("Bot belegt von", `<@${s.busyBy}>`));
   if (s.sending) embed.addFields(field("Puffer", `${s.buffered * 20} ms`), field("Aussetzer · verworfen", `${s.underruns} · ${s.dropped}`));
   const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -44,6 +52,7 @@ export function relayPanel(s: RelayState, now: number) {
     button(BUTTON.unpair, "Entkoppeln", ButtonStyle.Danger).setDisabled(!s.paired),
     button(BUTTON.refresh, "Aktualisieren", ButtonStyle.Secondary),
   );
+  if (s.manager) row.addComponents(button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary));
   return { embeds: [embed], components: [row] };
 }
 
@@ -64,4 +73,42 @@ export function pairedMessage(now: number) {
     .setTimestamp(now);
   const show = new ButtonBuilder().setCustomId(BUTTON.show).setLabel("Relay-Status anzeigen").setStyle(ButtonStyle.Primary);
   return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(show)] };
+}
+
+/** Kennungen der Benutzerverwaltung (nur für den Verwalter). */
+export const USERS = { open: "users:open", add: "users:add", remove: "users:remove", pick: "users:pick", back: "users:back", modal: "users:modal", input: "users:input" } as const;
+
+type UsersView = {
+  /** Ergebnis der letzten Aktion */
+  notice?: string;
+  /** Treffer, aus denen der Verwalter wählen muss */
+  candidates?: Candidate[];
+};
+
+/** Die Benutzerverwaltung: wer freigeschaltet ist, Hinzufügen, Entfernen und zurück zum Status. */
+export function usersMessage(users: readonly AllowedUser[], view: UsersView = {}) {
+  const list = users.length ? users.map((u) => `• <@${u.id}> (${u.name})`).join("\n") : "Außer dir ist niemand freigeschaltet.";
+  const embed = new EmbedBuilder()
+    .setColor(ACCENT)
+    .setTitle("Benutzer verwalten")
+    .setDescription(`${list}\n\nDu als Verwalter darfst immer.${view.notice ? `\n\n**${view.notice}**` : ""}`)
+    .setFooter({ text: `${users.length} von ${MAX_ALLOWED}` });
+  const menu = (id: string, placeholder: string, options: { id: string; label: string }[]) => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder().setCustomId(id).setPlaceholder(placeholder).addOptions(options.map((o) => ({ label: o.label.slice(0, 100), value: o.id, description: o.id }))));
+  const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [];
+  if (view.candidates?.length) rows.push(menu(USERS.pick, "Wen freischalten?", view.candidates.map((c) => ({ id: c.id, label: `${c.name} (${c.username})` }))));
+  if (users.length) rows.push(menu(USERS.remove, "Benutzer entfernen …", users.map((u) => ({ id: u.id, label: u.name }))));
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+    button(USERS.add, "Hinzufügen", ButtonStyle.Primary).setDisabled(users.length >= MAX_ALLOWED),
+    button(USERS.back, "Zurück zum Status", ButtonStyle.Secondary),
+  ));
+  return { embeds: [embed], components: rows };
+}
+
+/** Eingabefenster hinter „Hinzufügen“. */
+export function addUserModal() {
+  const input = new TextInputBuilder().setCustomId(USERS.input).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40).setPlaceholder("z. B. max.muster oder 123456789012345678");
+  return new ModalBuilder().setCustomId(USERS.modal).setTitle("Benutzer freischalten")
+    .addLabelComponents(new LabelBuilder().setLabel("Benutzername oder Benutzer-ID").setDescription("Die Person muss auf einem Server mit dem Bot sein.").setTextInputComponent(input));
 }

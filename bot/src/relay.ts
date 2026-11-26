@@ -11,60 +11,71 @@ const MAX_UNAUTHENTICATED = 5;
 export const CLOSE = { protocol: 4000, unauthorized: 4001, replaced: 4002, timeout: 4003 } as const;
 
 export type RelayOptions = { pairing: Pairing; sink: VoiceSink; host?: string; port?: number; statusEveryMs?: number; authTimeoutMs?: number; pingEveryMs?: number;
+  /** Darf dieser Benutzer den Bot (noch) benutzen? */
+  allowed?: (userId: string) => boolean;
   /** Eine App hat gerade ihren Kopplungscode eingelöst. */
-  onPaired?: () => void;
+  onPaired?: (userId: string) => void;
 };
 
 type Client = {
+  /** gesetzt, sobald angemeldet */
+  userId: string | null; streaming: boolean;
   authed: boolean; gone: boolean; alive: boolean; windowStart: number; inWindow: number;
   queue: Promise<void>; // Befehle nacheinander
   timer?: ReturnType<typeof setTimeout>; ping?: ReturnType<typeof setInterval>;
 };
 type Socket = ServerWebSocket<Client>;
 
-export function createRelay(o: RelayOptions): { server: Server<Client>; port: number; connected: () => boolean; disconnect: () => void; close: () => void } {
-  let active: Socket | null = null;
-  let streaming = false;
+export function createRelay(o: RelayOptions) {
+  /** je Benutzer höchstens eine angemeldete Verbindung */
+  const active = new Map<string, Socket>();
+  const allowed = o.allowed ?? (() => true);
+  const current = (ws: Socket) => ws.data.userId !== null && active.get(ws.data.userId) === ws;
   let pending = 0; // Verbindungen ohne Anmeldung
 
   const send = (ws: Socket | null, msg: object) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
-  const status = () => ({ type: "status", streaming, ...o.sink.status() });
-  const stopStream = () => { if (streaming) { streaming = false; o.sink.stop(); } };
+  const status = (ws: Socket) => ({ type: "status", streaming: ws.data.streaming, ...o.sink.status(ws.data.userId!) });
+  const stopStream = (ws: Socket) => { if (ws.data.streaming) { ws.data.streaming = false; o.sink.stop(ws.data.userId!); } };
   const deny = (ws: Socket, code: number, reason: string) => { send(ws, { type: "error", code: reason }); ws.close(code, reason); };
 
   function authenticate(ws: Socket, msg: any) {
     let fresh = false;
     if (msg?.version !== PROTOCOL) return deny(ws, CLOSE.protocol, "version");
+    let userId: string | null = null;
     if (msg.type === "pair" && typeof msg.code === "string") {
-      const token = o.pairing.redeem(msg.code);
-      if (!token) return deny(ws, CLOSE.unauthorized, "bad_code");
-      send(ws, { type: "paired", token });
+      const redeemed = o.pairing.redeem(msg.code);
+      if (!redeemed || !allowed(redeemed.userId)) return deny(ws, CLOSE.unauthorized, "bad_code");
+      userId = redeemed.userId;
+      send(ws, { type: "paired", token: redeemed.token });
       fresh = true;
-    } else if (!(msg.type === "hello" && typeof msg.token === "string" && o.pairing.verify(msg.token))) {
-      return deny(ws, CLOSE.unauthorized, "unauthorized");
+    } else {
+      if (msg.type === "hello" && typeof msg.token === "string") userId = o.pairing.verify(msg.token);
+      if (userId === null || !allowed(userId)) return deny(ws, CLOSE.unauthorized, "unauthorized");
     }
     clearTimeout(ws.data.timer);
     ws.data.authed = true;
+    ws.data.userId = userId;
     pending--;
-    // das neueste Gerät gewinnt (z. B. nach einem Netzwechsel, wenn die alte Verbindung noch halb offen ist)
-    const previous = active;
-    active = ws;
-    if (previous && previous !== ws) { stopStream(); deny(previous, CLOSE.replaced, "replaced"); }
-    send(ws, { ...status(), type: "ready" });
+    // das neueste Gerät des Benutzers gewinnt (z. B. nach einem Netzwechsel, wenn die alte Verbindung noch halb offen ist)
+    const previous = active.get(userId);
+    active.set(userId, ws);
+    if (previous && previous !== ws) { stopStream(previous); deny(previous, CLOSE.replaced, "replaced"); }
+    send(ws, { ...status(ws), type: "ready" });
     // nur beim Einlösen eines Codes, nicht bei jedem Wiederverbinden; ein Fehler dort darf die App nicht stören
-    if (fresh) try { o.onPaired?.(); } catch (e) { console.error(e); }
+    if (fresh) try { o.onPaired?.(userId); } catch (e) { console.error(e); }
   }
 
   async function command(ws: Socket, msg: any) {
+    const userId = ws.data.userId!;
     if (msg?.type === "start") {
-      await o.sink.start();
-      // während des Beitretens kann die Verbindung weg oder ersetzt sein
-      if (active !== ws || ws.readyState !== 1) return void o.sink.stop();
-      streaming = true;
-    } else if (msg?.type === "stop") stopStream();
-    else if (msg?.type === "leave") { stopStream(); o.sink.leave(); }
+      await o.sink.start(userId);
+      // während des Beitretens kann die Verbindung weg oder ersetzt sein; eine neuere desselben Benutzers sendet dann selbst
+      if (!current(ws) || ws.readyState !== 1) return void (active.get(userId)?.data.streaming || o.sink.stop(userId));
+      ws.data.streaming = true;
+    } else if (msg?.type === "stop") stopStream(ws);
+    else if (msg?.type === "leave") { stopStream(ws); await o.sink.leave(userId); }
     else return send(ws, { type: "error", code: "unknown_command" });
-    send(ws, status());
+    send(ws, status(ws));
   }
 
   /** Verbindung ist weg (oder wird gerade geschlossen): genau einmal aufräumen. */
@@ -73,7 +84,7 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
     ws.data.gone = true;
     clearTimeout(ws.data.timer); clearInterval(ws.data.ping);
     if (!ws.data.authed) pending--;
-    if (active === ws) { active = null; stopStream(); }
+    if (current(ws)) { stopStream(ws); active.delete(ws.data.userId!); }
   }
 
   const server = Bun.serve<Client>({
@@ -86,7 +97,7 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
       // Browser schicken immer einen Origin; die App ist kein Browser-Kontext und sendet keinen
       if (path !== "/relay" || req.headers.has("origin") || req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 404 });
       if (pending >= MAX_UNAUTHENTICATED) return new Response(null, { status: 503 });
-      const data: Client = { authed: false, gone: false, alive: true, windowStart: 0, inWindow: 0, queue: Promise.resolve() };
+      const data: Client = { userId: null, streaming: false, authed: false, gone: false, alive: true, windowStart: 0, inWindow: 0, queue: Promise.resolve() };
       pending++;
       if (srv.upgrade(req, { data })) return undefined;
       pending--;
@@ -108,24 +119,41 @@ export function createRelay(o: RelayOptions): { server: Server<Client>; port: nu
       close(ws) { release(ws); },
       message(ws, data) {
         if (typeof data !== "string") {
-          if (active !== ws || !streaming || data.length === 0) return;
+          if (!current(ws) || !ws.data.streaming || data.length === 0) return;
           const now = Date.now();
           if (now - ws.data.windowStart >= 1000) { ws.data.windowStart = now; ws.data.inWindow = 0; }
-          if (++ws.data.inWindow <= MAX_PACKETS_PER_SECOND) o.sink.push(Buffer.from(data)); // Kopie: der Puffer gehört Bun
+          if (++ws.data.inWindow <= MAX_PACKETS_PER_SECOND) o.sink.push(ws.data.userId!, Buffer.from(data)); // Kopie: der Puffer gehört Bun
           return;
         }
         let msg: any;
         try { msg = JSON.parse(data); } catch { return deny(ws, CLOSE.protocol, "bad_message"); }
         if (!ws.data.authed) return authenticate(ws, msg);
-        if (active !== ws) return;
+        if (!current(ws)) return;
         // Befehle nacheinander: „stop“ darf ein noch laufendes „start“ nicht überholen
         ws.data.queue = ws.data.queue.then(() => command(ws, msg)).catch((e) => send(ws, { type: "error", code: "failed", message: String((e as Error).message) }));
       },
     },
   });
 
-  const ticker = setInterval(() => { if (active) send(active, status()); }, o.statusEveryMs ?? 2000);
-  /** Gerät abmelden, z. B. nach /unpair. */
-  const disconnect = () => { const ws = active; if (!ws) return; active = null; stopStream(); deny(ws, CLOSE.unauthorized, "unauthorized"); };
-  return { server, port: server.port!, connected: () => active !== null, disconnect, close: () => { clearInterval(ticker); stopStream(); active = null; server.stop(true); } };
+  const ticker = setInterval(() => { for (const ws of active.values()) send(ws, status(ws)); }, o.statusEveryMs ?? 2000);
+  /** Gerät eines Benutzers abmelden, z. B. nach /unpair. */
+  const disconnect = (userId: string) => {
+    const ws = active.get(userId);
+    if (!ws) return;
+    stopStream(ws);
+    active.delete(userId);
+    deny(ws, CLOSE.unauthorized, "unauthorized");
+  };
+  /** Jemand anderes hat den Bot übernommen: die App soll aufhören zu senden und sagen, warum. */
+  const taken = (userId: string) => {
+    const ws = active.get(userId);
+    // nicht am Senden (z. B. nur Testton oder noch beim Beitreten): ein laufendes „start“ meldet seinen Fehler selbst
+    if (!ws?.data.streaming) return;
+    ws.data.streaming = false;
+    // erst der Stand, dann die Meldung: die App beendet die Aufnahme nur, wenn sie schon weiß, dass nicht mehr gespielt wird
+    send(ws, status(ws));
+    send(ws, { type: "error", code: "taken", message: "Jemand anderes hat den Bot übernommen." });
+  };
+  const close = () => { clearInterval(ticker); for (const ws of active.values()) stopStream(ws); active.clear(); server.stop(true); };
+  return { server, port: server.port!, connected: (userId: string) => active.has(userId), disconnect, taken, close };
 }

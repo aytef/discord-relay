@@ -13,7 +13,7 @@ Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse 
 | `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
 | `PROTOCOL.md` | Protokoll zwischen App und Bot |
 
-Gedacht für **einen** Benutzer: Nur `DISCORD_OWNER_ID` darf den Bot steuern, und es ist immer genau ein Gerät gekoppelt. Der Bot läuft auf **beliebig vielen
+`DISCORD_OWNER_ID` ist der **Verwalter**. Er kann weitere Benutzer freischalten (siehe „Mehrere Benutzer“). Je Benutzer ist genau ein Gerät gekoppelt. Der Bot läuft auf **beliebig vielen
 Servern**: Er kommt dorthin, wo du gerade im Sprachkanal bist, und folgt dir beim Wechsel, auch auf einen anderen Server.
 
 ## 1. Discord-Anwendung anlegen
@@ -44,6 +44,21 @@ Verbindungsaufbau weiter. Nach `/leave` bleibt er weg, bis du erneut startest od
 den Bot (oder in einen Kanal, den er nicht betreten darf), bleibt er, wo er ist.
 
 Ohne Docker: `cd bot && bun install && bun src/main.ts`.
+
+### Mehrere Benutzer
+
+Nur der Verwalter, in der DM: **`/relay` → „Benutzer verwalten“**. **Hinzufügen** öffnet ein Eingabefeld für Benutzername oder Benutzer-ID (die Person
+muss auf einem Server mit dem Bot sein; passt nur ein Spitzname, wählst du aus den Treffern). Entfernt wird über das Auswahlmenü.
+Höchstens 25 Benutzer; gespeichert in `allowed.json` im Datenordner. Freigeschaltete nutzen alles andere wie du: Sie koppeln ihre eigene App per DM
+(`/relay`) und brauchen die Companion-App sowie Netzzugang zur Relay-Adresse (bei „NetBird-Only Access“ also dein NetBird). Entziehst du die Freischaltung,
+wird ihre App sofort abgemeldet.
+
+**Statusanzeige** am Bot: grün „Frei“, rot „Besetzt: Anzeigename“. Besetzt heißt, jemand sendet gerade. Das sehen **alle** auf den Servern des Bots.
+
+Es gibt **nur eine Sprachverbindung**:
+- Während jemand sendet, werden andere abgewiesen; **nur der Verwalter kann übernehmen** (nur wenn er selbst in einem Sprachkanal ist).
+- Sendet niemand, bekommt den Bot, wer als Nächstes startet oder `/join` ausführt. Er folgt immer nur dieser Person.
+- Fremde Kanalnamen und Messwerte sieht man nicht. `/relay` und `/status` zeigen aber, wer den Bot gerade belegt.
 
 ## 3. Reverse Proxy
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "bun:test";
@@ -40,24 +41,48 @@ test("Jitterpuffer: bei Stau bleibt die Verzögerung begrenzt", () => {
 test("Kopplung: Code nur einmal, läuft ab, verfällt nach Fehlversuchen; gespeichert wird nur der Hash", () => {
   const dir = mkdtempSync(join(tmpdir(), "pair-"));
   let now = 1000;
-  const pairing = new Pairing(dir, () => now);
-  const code = pairing.createCode();
+  const pairing = new Pairing(dir, "chef", () => now);
+  const code = pairing.createCode("chef");
   assert.match(code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
-  const token = pairing.redeem(code.toLowerCase().replace("-", " "))!;
+  const { userId, token } = pairing.redeem(code.toLowerCase().replace("-", " "))!;
+  assert.equal(userId, "chef");
   assert.ok(token.length >= 40);
   assert.equal(pairing.redeem(code), null);
   assert.ok(pairing.verify(token));
-  assert.ok(!pairing.verify(token + "x"));
+  assert.equal(pairing.verify(token + "x"), null);
   assert.equal(statSync(join(dir, "pairing.json")).mode & 0o777, 0o600);
-  assert.ok(new Pairing(dir).verify(token)); // übersteht Neustart
-  const late = pairing.createCode(); now += CODE_TTL_MS + 1;
+  assert.equal(new Pairing(dir, "chef").verify(token), "chef"); // übersteht Neustart
+  const late = pairing.createCode("chef"); now += CODE_TTL_MS + 1;
   assert.equal(pairing.redeem(late), null);
-  const guessed = pairing.createCode();
+  const guessed = pairing.createCode("chef");
   for (let i = 0; i < 5; i++) assert.equal(pairing.redeem("AAAA-AAAA"), null);
   assert.equal(pairing.redeem(guessed), null);
   assert.ok(pairing.verify(token)); // Rateversuche melden das Gerät nicht ab
-  pairing.revoke();
-  assert.ok(!pairing.verify(token));
+  pairing.revoke("chef");
+  assert.equal(pairing.verify(token), null);
+});
+
+test("Kopplung: je Benutzer ein Gerät, Abmelden trifft nur den einen", () => {
+  const pairing = new Pairing(mkdtempSync(join(tmpdir(), "pair-")), "chef");
+  const a = pairing.createCode("chef"), b = pairing.createCode("gast"); // zwei offene Codes zugleich
+  const gast = pairing.redeem(b)!, chef = pairing.redeem(a)!;
+  assert.deepEqual([gast.userId, chef.userId, pairing.verify(gast.token), pairing.verify(chef.token)], ["gast", "chef", "gast", "chef"]);
+  const neu = pairing.redeem(pairing.createCode("gast"))!;
+  assert.deepEqual([pairing.verify(gast.token), pairing.verify(neu.token)], [null, "gast"]);
+  pairing.revoke("gast");
+  assert.deepEqual([pairing.verify(neu.token), pairing.verify(chef.token), pairing.paired("gast"), pairing.paired("chef")], [null, "chef", false, true]);
+  const offen = pairing.createCode("gast");
+  pairing.revoke("gast"); // auch ein offener Code gilt danach nicht mehr
+  assert.equal(pairing.redeem(offen), null);
+});
+
+test("Kopplung: das alte Format mit einem Gerät gehört dem Verwalter und bleibt gültig", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pair-"));
+  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ tokenHash: createHash("sha256").update("alter-schluessel").digest("hex") }));
+  const pairing = new Pairing(dir, "chef");
+  assert.deepEqual([pairing.verify("alter-schluessel"), pairing.paired("chef")], ["chef", true]);
+  pairing.redeem(pairing.createCode("gast"));
+  assert.equal(pairing.verify("alter-schluessel"), "chef"); // übersteht das erste Speichern im neuen Format
 });
 
 test("Konfiguration: fehlende oder falsche Angaben brechen verständlich ab; Standard ist nur lokal", () => {

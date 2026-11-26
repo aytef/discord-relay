@@ -1,15 +1,14 @@
 import { VoiceConnectionStatus, entersState, joinVoiceChannel, type VoiceConnection } from "@discordjs/voice";
 import type { VoiceBasedChannel } from "discord.js";
 import { createLivePlayer } from "./player.ts";
-import type { VoiceSink } from "./sink.ts";
 
 const IDLE_LEAVE_MS = 5 * 60_000;
 
 /**
- * Die Sprachverbindung des Bots; es gibt immer höchstens eine, auf welchem Server auch immer.
- * `ownerChannel` liefert den Kanal, in dem der Besitzer gerade ist. `connect` ist nur für Tests austauschbar.
+ * Die Sprachverbindung des Bots; es gibt immer höchstens eine, auf welchem Server auch immer. Wem sie gerade gehört,
+ * entscheidet arbiter.ts. `connect` ist nur für Tests austauschbar.
  */
-export function createDiscordSink(ownerChannel: () => Promise<VoiceBasedChannel | null>, log: (m: string) => void = console.log, connect: typeof joinVoiceChannel = joinVoiceChannel) {
+export function createVoice(log: (m: string) => void = console.log, connect: typeof joinVoiceChannel = joinVoiceChannel) {
   const live = createLivePlayer();
   let connection: VoiceConnection | null = null, channelName: string | null = null, playing = false;
   let idle: NodeJS.Timeout | undefined;
@@ -72,21 +71,15 @@ export function createDiscordSink(ownerChannel: () => Promise<VoiceBasedChannel 
     });
   };
 
-  const sink: VoiceSink = {
-    async start() {
-      if (!connection) {
-        const channel = await ownerChannel();
-        if (!channel) throw new Error("Du bist in keinem Sprachkanal: tritt einem bei und starte dann erneut");
-        await join(channel);
-      }
-      clearTimeout(idle);
-      live.begin();
-      playing = true;
-    },
-    push(packet) { if (playing) live.jitter.push(packet); },
-    stop() { if (!playing) return; playing = false; live.end(); if (connection) armIdle(); },
-    leave,
-    status: () => ({ channel: channelName, buffered: live.jitter.size, dropped: live.jitter.dropped, underruns: live.jitter.underruns }),
-  };
-  return { ...sink, join, follow, busy: () => playing };
+  async function start(channel: VoiceBasedChannel) {
+    await join(channel);
+    clearTimeout(idle);
+    live.begin();
+    playing = true;
+  }
+  const push = (packet: Buffer) => { if (playing) live.jitter.push(packet); };
+  const stop = () => { if (!playing) return; playing = false; live.end(); if (connection) armIdle(); };
+  const status = () => ({ channel: channelName, buffered: live.jitter.size, dropped: live.jitter.dropped, underruns: live.jitter.underruns });
+
+  return { start, push, stop, leave, status, join, follow, busy: () => playing };
 }

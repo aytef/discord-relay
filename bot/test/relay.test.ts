@@ -11,10 +11,12 @@ const cleanup: (() => void)[] = [];
 afterEach(() => { cleanup.splice(0).forEach((f) => f()); });
 
 async function rig(o: Partial<RelayOptions> = {}) {
-  const pairing = new Pairing(mkdtempSync(join(tmpdir(), "relay-")));
+  const pairing = new Pairing(mkdtempSync(join(tmpdir(), "relay-")), "chef");
   const log: string[] = [], packets: Buffer[] = [];
   let gate: Promise<void> = Promise.resolve(), fail = "";
-  const sink = { start: async () => { await gate; if (fail) throw new Error(fail); log.push("start"); }, push: (b: Buffer) => void packets.push(b), stop: () => void log.push("stop"), leave: () => void log.push("leave"), status: () => ({ channel: "Lounge", buffered: 0, dropped: 0, underruns: 0 }) };
+  const users: string[] = []; // wer was ausgelöst hat
+  const note = (what: string, id: string) => { log.push(what); users.push(`${what}:${id}`); };
+  const sink = { start: async (id: string) => { await gate; if (fail) throw new Error(fail); note("start", id); }, push: (id: string, b: Buffer) => { packets.push(b); users.push(`push:${id}`); }, stop: (id: string) => note("stop", id), leave: (id: string) => note("leave", id), status: (id: string) => ({ channel: `Kanal-${id}`, buffered: 0, dropped: 0, underruns: 0 }) };
   const relay = createRelay({ pairing, sink, statusEveryMs: 60_000, ...o });
   cleanup.push(() => relay.close());
   const port = relay.port;
@@ -30,14 +32,14 @@ async function rig(o: Partial<RelayOptions> = {}) {
     await sleep(60);
     return { ws, inbox, closed: () => closed, say: async (m: object) => { ws.send(JSON.stringify(m)); await sleep(60); } };
   };
-  const token = () => pairing.redeem(pairing.createCode())!;
-  return { pairing, relay, port, connect, log, packets, token, hold: (p: Promise<void>) => { gate = p; }, breaks: (m: string) => { fail = m; } };
+  const token = (id = "chef") => pairing.redeem(pairing.createCode(id))!.token;
+  return { pairing, relay, port, connect, log, packets, users, token, hold: (p: Promise<void>) => { gate = p; }, breaks: (m: string) => { fail = m; } };
 }
 const hello = (token: string) => ({ type: "hello", version: 1, token });
 
 test("Relay: koppeln, starten, Pakete kommen unverändert an, stoppen", async () => {
   const r = await rig();
-  const a = await r.connect({ type: "pair", version: 1, code: r.pairing.createCode() });
+  const a = await r.connect({ type: "pair", version: 1, code: r.pairing.createCode("chef") });
   assert.deepEqual(a.inbox.map((m) => m.type), ["paired", "ready"]);
   a.ws.send(Buffer.from([9, 9])); await sleep(40);
   assert.equal(r.packets.length, 0); // vor „start“ wird nichts angenommen
@@ -90,7 +92,7 @@ test("Relay: das neuere Gerät gewinnt; Abbruch stoppt den Ton; /unpair trennt",
   assert.deepEqual(r.log, ["start", "stop", "start", "stop"]);
   const third = await r.connect(hello(token));
   await third.say({ type: "start" });
-  r.relay.disconnect(); await sleep(80);
+  r.relay.disconnect("chef"); await sleep(80);
   assert.equal(third.closed(), CLOSE.unauthorized);
   assert.equal(r.log.at(-1), "stop");
 });
@@ -122,15 +124,52 @@ test("Relay: Flut und übergroße Nachrichten werden begrenzt", async () => {
 });
 
 test("Relay: meldet das Koppeln genau einmal, nicht beim Wiederverbinden oder falschem Code", async () => {
-  let paired = 0;
-  const r = await rig({ onPaired: () => { paired++; throw new Error("DM gesperrt"); } });
-  assert.equal(r.relay.connected(), false);
+  const paired: string[] = [];
+  const r = await rig({ onPaired: (id) => { paired.push(id); throw new Error("DM gesperrt"); } });
+  assert.equal(r.relay.connected("chef"), false);
   await r.connect({ type: "pair", version: 1, code: "FALSCH00" });
-  assert.deepEqual([paired, r.relay.connected()], [0, false]);
-  const a = await r.connect({ type: "pair", version: 1, code: r.pairing.createCode() });
-  assert.deepEqual([paired, r.relay.connected(), a.closed()], [1, true, null]); // ein Fehler dort stört die App nicht
+  assert.deepEqual([paired, r.relay.connected("chef")], [[], false]);
+  const a = await r.connect({ type: "pair", version: 1, code: r.pairing.createCode("chef") });
+  assert.deepEqual([paired, r.relay.connected("chef"), a.closed()], [["chef"], true, null]); // ein Fehler dort stört die App nicht
   await r.connect(hello(a.inbox[0].token));
-  assert.equal(paired, 1);
-  r.relay.disconnect();
-  assert.equal(r.relay.connected(), false);
+  assert.equal(paired.length, 1);
+  r.relay.disconnect("chef");
+  assert.equal(r.relay.connected("chef"), false);
+});
+
+test("Relay: mehrere Benutzer gleichzeitig, jeder mit eigenem Stand und Ton", async () => {
+  const r = await rig();
+  const chef = await r.connect(hello(r.token("chef")));
+  const gast = await r.connect(hello(r.token("gast")));
+  assert.deepEqual([chef.closed(), gast.closed()], [null, null]); // verdrängen sich nicht
+  assert.equal(gast.inbox.at(-1).channel, "Kanal-gast");
+  await gast.say({ type: "start" });
+  chef.ws.send(Buffer.from([1])); gast.ws.send(Buffer.from([2])); await sleep(60);
+  assert.deepEqual(r.packets.map((b) => b[0]), [2]); // wer nicht „start“ gesagt hat, wird nicht gehört
+  assert.ok(r.users.includes("push:gast") && !r.users.includes("push:chef"));
+  r.relay.disconnect("gast"); await sleep(60);
+  assert.deepEqual([gast.closed(), chef.closed(), r.users.at(-1)], [CLOSE.unauthorized, null, "stop:gast"]);
+});
+
+test("Relay: übernommen heißt erst „spielt nicht mehr“, dann die Meldung", async () => {
+  const r = await rig();
+  const gast = await r.connect(hello(r.token("gast")));
+  r.relay.taken("gast"); await sleep(40);
+  assert.equal(gast.inbox.at(-1).type, "ready"); // sendet nicht: nichts zu melden
+  await gast.say({ type: "start" });
+  r.relay.taken("gast"); await sleep(60);
+  assert.deepEqual(gast.inbox.slice(-2).map((m) => [m.type, m.streaming ?? m.code]), [["status", false], ["error", "taken"]]);
+  const before = r.packets.length;
+  gast.ws.send(Buffer.from([5])); await sleep(40);
+  assert.equal(r.packets.length, before);
+});
+
+test("Relay: ohne Berechtigung weder mit altem Schlüssel noch mit offenem Code", async () => {
+  let erlaubt = true;
+  const r = await rig({ allowed: (id) => id === "chef" || erlaubt });
+  const token = r.token("gast"), code = r.pairing.createCode("gast");
+  assert.equal((await r.connect(hello(token))).closed(), null);
+  erlaubt = false;
+  assert.equal((await r.connect(hello(token))).closed(), CLOSE.unauthorized);
+  assert.equal((await r.connect({ type: "pair", version: 1, code })).closed(), CLOSE.unauthorized);
 });
