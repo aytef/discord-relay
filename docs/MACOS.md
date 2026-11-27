@@ -15,14 +15,14 @@ PID → Core-Audio-Prozessobjekt → `CATapDescription` (ausgewählte Prozesse, 
 Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
 
 ## Schritte
-1. **Machbarkeitsprobe auf dem Mac** (zuerst, entscheidet über den Rest): Kommandozeilenprogramm, das ein Programm tappt, den Pegel zeigt und es stumm schaltet.
+1. **Machbarkeitsprobe auf dem Mac** (zuerst, entscheidet über den Rest; vorbereitet in [`tools/macos-probe`](../tools/macos-probe/README.md), noch nicht ausgeführt): Kommandozeilenprogramm, das ein Programm tappt, den Pegel zeigt und es stumm schaltet.
    Prüfen: Berechtigungsdialog, Klang und Pegel (im [Apple-Forum](https://developer.apple.com/forums/thread/806799) wird eine Abschwächung je nach Ausgabegerät berichtet), Safari und Chrome.
    Bindung: `coreaudio` (Merkmal `process-tap`) oder direkt `objc2-core-audio`; Ausweichweg: kleine Objective-C-Schicht.
 2. **Plattformgrenze ziehen:** `capture.rs`, `mixer.rs` nach `platform/windows/`, neu `platform/macos/`. Gemeinsame Schnittstelle: Programme auflisten, Auswahl auflösen, Aufnahme öffnen/lesen, „hier stumm“. `engine.rs`, `tray.rs` werden gemeinsam.
 3. **Programmliste:** Hilfsprozesse zum Programm gruppieren. Bei Safari kommt der Ton vermutlich aus Prozessen, die keine Kinder von Safari sind: dann nach Bundle-Kennung statt Elternprozess.
 4. **Rest:** Schlüsselbund (`keyring`, Merkmal `apple-native`), Discord-Namen für „alles außer Discord“.
 5. **Oberfläche:** Fensterknöpfe links bzw. native Ampel mit `titleBarStyle: Overlay`; Schriften prüfen; einfarbiges Template-Symbol für die Menüleiste; App ohne Dock-Symbol nach Wunsch.
-6. **Paketierung:** `Info.plist` mit Begründung für die Tonaufnahme (vermutlich `NSAudioCaptureUsageDescription`, noch an Apples Doku zu bestätigen), DMG-Ziel.
+6. **Paketierung:** `Info.plist` mit Begründung für die Tonaufnahme (`NSAudioCaptureUsageDescription`, so im [AudioCap-Beispiel](https://github.com/insidegui/AudioCap)), DMG-Ziel.
    Für dich allein reicht ein selbst gebautes, lokal signiertes Programm; Notarisierung (bezahltes Apple-Entwicklerkonto) erst zum Weitergeben.
 
 ## Offene Fragen
