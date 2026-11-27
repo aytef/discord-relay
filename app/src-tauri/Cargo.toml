@@ -1,6 +1,6 @@
 [package]
 name = "relay-companion"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Sendet den Ton gewählter Programme an den eigenen Discord-Bot"
 # Adresse des öffentlichen Quellcodes (https://…); der Info-Reiter der App zeigt sie an, sobald sie hier steht
