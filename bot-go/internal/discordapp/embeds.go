@@ -98,6 +98,8 @@ type RelayState struct {
 	Manager, FollowServers bool
 	// Local: läuft in der Companion-App; sie koppelt sich selbst, und andere Geräte erreichen den Bot nicht
 	Local bool
+	// Invite: Link, mit dem der Verwalter den Bot auf weitere Server holt (lokal bietet das die App an)
+	Invite string
 }
 
 func yesNo(v bool) string {
@@ -160,7 +162,12 @@ func RelayPanel(s RelayState, now time.Time) Message {
 		if !s.Local {
 			options = append(options, discord.NewSecondaryButton("Benutzer verwalten", UsersOpen))
 		}
-		rows = append(rows, discord.NewActionRow(append(options, follow)...))
+		options = append(options, follow)
+		// ein Link-Knopf öffnet nur die Adresse: er hat keine Kennung und löst beim Bot nichts aus
+		if !s.Local && s.Invite != "" {
+			options = append(options, discord.NewLinkButton("Bot einladen", s.Invite))
+		}
+		rows = append(rows, discord.NewActionRow(options...))
 	}
 	return Message{Embeds: []discord.Embed{{Color: color, Title: "Relay-Status",
 		Description: fmt.Sprintf("%s\nStand: <t:%d:T>", summary, now.Unix()), Fields: fields,

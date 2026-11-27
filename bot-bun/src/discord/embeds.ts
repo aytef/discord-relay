@@ -34,6 +34,8 @@ export type RelayState = { paired: boolean; connected: boolean; sending: boolean
   followServers?: boolean;
   /** läuft in der Companion-App: sie koppelt sich selbst, und andere Geräte erreichen den Bot nicht */
   local?: boolean;
+  /** Link, mit dem der Verwalter den Bot auf weitere Server holt (lokal bietet das die App an) */
+  invite?: string;
 };
 
 /** Antwort auf /relay: Zustand auf einen Blick, darunter Koppeln, Entkoppeln und Aktualisieren. `now` in Millisekunden. */
@@ -68,6 +70,8 @@ export function relayPanel(s: RelayState, now: number) {
     rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
       ...(s.local ? [] : [button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary)]),
       button(USERS.follow, on ? "Serverfolgen ausschalten" : "Serverfolgen einschalten", on ? ButtonStyle.Secondary : ButtonStyle.Success),
+      // ein Link-Knopf öffnet nur die Adresse: er hat keine Kennung und löst beim Bot nichts aus
+      ...(!s.local && s.invite ? [new ButtonBuilder().setLabel("Bot einladen").setStyle(ButtonStyle.Link).setURL(s.invite)] : []),
     ));
   }
   return { embeds: [embed], components: rows };

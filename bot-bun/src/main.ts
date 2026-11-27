@@ -60,9 +60,12 @@ function noticeFor(userId: string) {
   return notice;
 }
 
+const invite = (id: string) => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=3146752`;
+
 const newPairing = (userId: string) => ({ embeds: [pairingEmbed(pairing.createCode(userId), Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral } as const);
 const panel = (userId: string) => relayPanel({
   ...arbiter.status(userId), paired: pairing.paired(userId), connected: relay.connected(userId), sending: arbiter.sending(userId), busyBy: arbiter.busyBy(userId), manager: access.isOwner(userId), followServers: settings.followServers, local: config.local,
+  invite: access.isOwner(userId) && client.application ? invite(client.application.id) : undefined,
 }, Date.now());
 /** Abmelden und sagen, ob es etwas abzumelden gab. */
 const unpair = (userId: string) => {
@@ -88,7 +91,6 @@ const presence = createPresence({
 });
 const showPresence = () => { if (client.isReady()) presence.update().catch((e) => console.error(`Statusanzeige: ${(e as Error).message}`)); };
 
-const invite = (id: string) => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=3146752`;
 const register = createRegistrar(
   (id) => id === GLOBAL ? client.application!.commands.set(globalCommands) : client.application!.commands.set(guildCommands, id),
   (id) => id === GLOBAL || client.guilds.cache.has(id),

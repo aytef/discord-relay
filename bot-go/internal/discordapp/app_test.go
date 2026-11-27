@@ -132,6 +132,30 @@ func TestPanelLokalOhneKoppelnUndBenutzer(t *testing.T) {
 	}
 }
 
+func TestPanelEinladenNurImServerbetriebFuerDenVerwalter(t *testing.T) {
+	const url = "https://discord.com/oauth2/authorize?client_id=1"
+	links := func(manager, local bool) []map[string]any {
+		s := state
+		s.Manager, s.Local, s.Invite = manager, local, url
+		var found []map[string]any
+		for _, row := range rows(t, RelayPanel(s, time.Unix(0, 0))) {
+			for _, c := range row {
+				if c["url"] != nil {
+					found = append(found, c)
+				}
+			}
+		}
+		return found
+	}
+	got := links(true, false)
+	if len(got) != 1 || got[0]["url"] != url || got[0]["label"] != "Bot einladen" || got[0]["style"] != float64(discord.ButtonStyleLink) || got[0]["custom_id"] != nil {
+		t.Fatal(got)
+	}
+	if len(links(false, false)) != 0 || len(links(true, true)) != 0 {
+		t.Fatal("Einladen darf hier nicht erscheinen")
+	}
+}
+
 func TestEntkoppelnUndBestaetigung(t *testing.T) {
 	if UnpairedMessage(true).Embeds[0].Title != "App entkoppelt" || UnpairedMessage(false).Embeds[0].Title != "Keine App gekoppelt" {
 		t.Fatal("Titel")

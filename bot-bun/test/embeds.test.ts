@@ -39,6 +39,15 @@ test("Panel lokal: ohne Koppeln, Entkoppeln und Benutzerverwaltung, Betrieb steh
   expect(mode(relayPanel(state, 0))).toBe("Über einen Server");
 });
 
+test("Panel: „Bot einladen“ nur für den Verwalter im Serverbetrieb, als reiner Link", () => {
+  const url = "https://discord.com/oauth2/authorize?client_id=1";
+  const links = (s: { manager?: boolean; local?: boolean }) => relayPanel({ ...state, invite: url, ...s }, 0).components.flatMap((r) => r.toJSON().components as any[]).filter((c) => c.url);
+  expect(links({ manager: true })).toMatchObject([{ label: "Bot einladen", style: 5, url }]);
+  expect(links({ manager: true })[0].custom_id).toBeUndefined();
+  expect(links({})).toEqual([]);
+  expect(links({ manager: true, local: true })).toEqual([]);
+});
+
 test("Entkoppeln und Bestätigung als Embed", () => {
   expect(unpairedEmbed(true).toJSON().title).toBe("App entkoppelt");
   expect(unpairedEmbed(false).toJSON().title).toBe("Keine App gekoppelt");

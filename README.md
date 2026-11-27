@@ -56,6 +56,8 @@ wird ihre App sofort abgemeldet.
 
 **Statusanzeige** am Bot: grün „Frei“, rot „Besetzt: Anzeigename“. Besetzt heißt, jemand sendet gerade. Das sehen **alle** auf den Servern des Bots.
 
+**Bot einladen** (nur Verwalter, nur im Serverbetrieb): der Link-Knopf unter `/relay` öffnet Discords Seite, um den Bot auf einen weiteren Server zu holen.
+
 **Serverfolgen** (nur Verwalter, Knopf unter `/relay`, gilt für alle, anfangs an): Aus heißt, der Bot folgt von selbst nur noch bei Kanalwechseln auf
 demselben Server. Ein neuer Start in der App oder `/join` holt ihn weiterhin auf jeden Server.
 

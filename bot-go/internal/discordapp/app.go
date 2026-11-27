@@ -171,6 +171,7 @@ func (a *App) Panel(user string) Message {
 		Status: a.Arbiter.Status(user), Paired: a.Pairing.Paired(user), Connected: a.Relay.Connected(user),
 		Sending: a.Arbiter.Sending(user), BusyBy: a.Arbiter.BusyBy(user),
 		Manager: a.Access.IsOwner(user), FollowServers: a.Settings.FollowServers(), Local: a.Config.Local,
+		Invite: Invite(a.Client.ApplicationID),
 	}, time.Now())
 }
 
