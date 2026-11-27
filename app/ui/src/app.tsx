@@ -31,10 +31,12 @@ export function App() {
         {settingsOpen ? (
           <div className="page-enter">
             <Settings paired={paired} serverUrl={state?.settings.serverUrl ?? ""} onDone={() => setSettingsOpen(false)}
+              localBot={state?.settings.mode === "local" ? state.local : null} onRestart={() => void call("restart_local")}
               onUnpair={() => void call("unpair").then((ok) => ok && setSettingsOpen(false))} />
           </div>
         ) : state && !paired ? (
-          <div className="page-enter"><Pairing serverUrl={state.settings.serverUrl} onPair={(url, code) => call("pair", { url, code })} /></div>
+          <div className="page-enter"><Pairing mode={state.settings.mode} serverUrl={state.settings.serverUrl} ownerId={state.settings.localOwnerId}
+              onPair={(url, code) => call("pair", { url, code })} onSetup={(ownerId, token) => call("setup_local", { ownerId, token })} /></div>
         ) : state && (
           <main className="page-enter p-3">
             <Player state={state} apps={apps} onReload={loadApps} onSelect={(selection) => void call("set_selection", { selection })}
@@ -44,7 +46,7 @@ export function App() {
           </main>
         )}
       </div>
-      <StatusBar link={state?.link} />
+      <StatusBar link={state?.link} localBot={state?.paired && state.settings.mode === "local" ? state.local : null} />
       <Toaster />
     </div>
   );

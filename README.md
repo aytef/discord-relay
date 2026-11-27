@@ -106,9 +106,23 @@ Dann:
     cargo tauri dev            # zum Entwickeln
 
 Die Oberfläche (`app/ui`: Vite, React, Tailwind, shadcn/ui; Theme aus harnessey) baut Tauri dabei selbst. Wer ohne `cargo tauri` baut oder prüft, führt
-vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein.
+vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein. Außerdem muss das Beiprogramm da sein
+(`app/src-tauri/binaries/`; `bun tools/sidecar.ts` in `bot/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
+mit dem passenden Namen).
 
 Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
+
+### Eigener Bot in der App (ohne Server)
+Beim Einrichten statt „server-adresse“ den Reiter **„eigener bot“** wählen. Die App startet dann den mitgelieferten Bot auf deinem Rechner; er läuft nur,
+solange die App läuft, und braucht weder Server noch Reverse Proxy.
+
+1. <https://discord.com/developers/applications> → **New Application** → **Bot** → **Reset Token** und kopieren. „Privileged Gateway Intents“ sind nicht nötig.
+   Nimm **nicht** den Token eines Bots, der schon anderswo läuft.
+2. In Discord den Entwicklermodus einschalten, Rechtsklick auf dich → **Benutzer-ID kopieren**.
+3. Beides in der App eingeben. Der Token liegt im Schlüsselspeicher des Systems.
+4. **Einstellungen → verbindung → Link kopieren**, im Browser öffnen und den Bot auf deinen Server einladen.
+
+Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Die Verwalter-Optionen unter `/relay` gibt es auch hier, andere Geräte erreichen den Bot aber nicht.
 
 ## 5. Benutzen
 

@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": { "script": "bun install --frozen-lockfile && bun run build", "cwd": "../ui" },
-    "beforeDevCommand": { "script": "bun install --frozen-lockfile && bun run dev", "cwd": "../ui" }
+    "beforeBuildCommand": { "script": "bun install --frozen-lockfile && bun run build && cd ../../bot && bun install --frozen-lockfile && bun tools/sidecar.ts", "cwd": "../ui" },
+    "beforeDevCommand": { "script": "cd ../../bot && bun install --frozen-lockfile && bun tools/sidecar.ts && cd ../app/ui && bun install --frozen-lockfile && bun run dev", "cwd": "../ui" }
   },
   "app": {
     "withGlobalTauri": true,
@@ -17,5 +17,5 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
-  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser" } } }
+  "bundle": { "active": true, "targets": ["nsis"], "externalBin": ["binaries/relay-bot"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser" } } }
 }

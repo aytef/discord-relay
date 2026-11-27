@@ -1,11 +1,13 @@
 //! Hält Verbindung und Aufnahme zusammen. Die Oberfläche fragt den Stand regelmäßig ab.
 use crate::capture;
+use crate::local::{self, LocalStatus, TOKEN_KEY};
 use crate::mixer::{MuteThread, Wish};
 use crate::secret;
-use crate::settings::{Selection, Settings, SettingsFile};
+use crate::settings::{Mode, Selection, Settings, SettingsFile};
 use crate::shared::Shared;
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
 use relay_core::protocol::{check_url, Status};
+use relay_core::sidecar::{check_owner_id, check_token, LocalEvent, Sidecar};
 use relay_core::status_icon::Health;
 use relay_core::switch::Switch;
 use serde::Serialize;
@@ -41,6 +43,9 @@ pub struct Engine {
     paired: Arc<AtomicBool>,
     /// zählt Verbindungen: Meldungen einer ersetzten dürfen die neue nicht überschreiben
     generation: Arc<AtomicU32>,
+    /// der mitgelieferte Bot, solange er läuft
+    sidecar: Option<Sidecar>,
+    local: LocalStatus,
 }
 
 #[derive(Serialize)]
@@ -53,6 +58,7 @@ pub struct Snapshot {
     level: u32,
     capture_note: String,
     mute_note: String,
+    local: LocalStatus,
 }
 
 /// Was das Menü im Infobereich anzeigen muss.
@@ -115,9 +121,13 @@ impl Engine {
                 },
             )
         };
-        let paired = Arc::new(AtomicBool::new(
-            !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some(),
-        ));
+        // „gekoppelt“ heißt: für die gewählte Art ist alles eingerichtet
+        let paired = Arc::new(AtomicBool::new(match settings.mode {
+            Mode::Remote => {
+                !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some()
+            }
+            Mode::Local => !settings.local_owner_id.is_empty() && secret::load(TOKEN_KEY).is_some(),
+        }));
         Self {
             mute_local,
             mute_note,
@@ -129,6 +139,8 @@ impl Engine {
             connection: None,
             capture,
             generation: Arc::new(AtomicU32::new(0)),
+            sidecar: None,
+            local: LocalStatus::default(),
         }
     }
 
@@ -141,6 +153,7 @@ impl Engine {
             level: self.capture.level.load(Ordering::Relaxed),
             capture_note: self.capture.note.lock().unwrap().clone(),
             mute_note: self.mute_note.lock().unwrap().clone(),
+            local: self.local.clone(),
         }
     }
 
@@ -185,7 +198,9 @@ impl Engine {
         };
     }
 
-    fn open(&mut self, url: String, credential: Credential) {
+    /// `remember`: den beim Koppeln erhaltenen Schlüssel behalten. Lokal nicht: dort wechselt der Port, und gekoppelt wird
+    /// bei jedem Start neu.
+    fn open(&mut self, url: String, credential: Credential, remember: bool) {
         self.disconnect();
         let (streaming, streaming_rx) = watch::channel(false);
         let (stop, stop_rx) = watch::channel(false);
@@ -221,7 +236,7 @@ impl Engine {
         tauri::async_runtime::spawn(async move {
             while let Some(event) = inbox.recv().await {
                 // ein neuer Schlüssel wird immer gespeichert, auch wenn die Verbindung gerade ersetzt wird
-                if let Event::Paired(token) = &event {
+                if let (Event::Paired(token), true) = (&event, remember) {
                     match secret::save(&address, token) {
                         Ok(()) => paired.store(true, Ordering::Relaxed),
                         Err(e) => {
@@ -278,22 +293,135 @@ impl Engine {
             secret::load(&url).is_some() && url == self.settings.server_url,
             Ordering::Relaxed,
         );
+        self.stop_local();
+        self.settings.mode = Mode::Remote;
         self.settings.server_url = url.clone();
         self.file.save(&self.settings)?;
-        self.open(url, Credential::Code(code.to_string()));
+        self.open(url, Credential::Code(code.to_string()), true);
         Ok(())
+    }
+
+    /// Beim Programmstart: tun, was für die gewählte Art nötig ist. Fehler stehen danach in der Meldung.
+    pub fn launch(&mut self) {
+        if let Err(e) = self.connect() {
+            if self.settings.mode == Mode::Local && self.paired.load(Ordering::Relaxed) {
+                self.local_failed(e);
+            }
+        }
     }
 
     pub fn connect(&mut self) -> Result<(), String> {
+        if self.settings.mode == Mode::Local {
+            // die Verbindung entsteht, sobald der Bot „bereit“ meldet
+            return match self.sidecar {
+                Some(_) => Ok(()),
+                None => self.start_local(),
+            };
+        }
         let url = check_url(&self.settings.server_url)?;
         let token = secret::load(&url).ok_or("Noch nicht gekoppelt.")?;
-        self.open(url, Credential::Token(token));
+        self.open(url, Credential::Token(token), true);
         Ok(())
     }
 
+    /// Den mitgelieferten Bot einrichten und starten. Leerer Token: den gespeicherten behalten.
+    pub fn setup_local(&mut self, owner_id: &str, token: &str) -> Result<(), String> {
+        let owner_id = check_owner_id(owner_id)?;
+        if !token.trim().is_empty() {
+            secret::save(TOKEN_KEY, &check_token(token)?)?;
+        } else if secret::load(TOKEN_KEY).is_none() {
+            return Err("Bitte den Bot-Token eingeben.".into());
+        }
+        self.disconnect();
+        self.stop_local();
+        self.settings.mode = Mode::Local;
+        self.settings.local_owner_id = owner_id;
+        self.file.save(&self.settings)?;
+        self.paired.store(true, Ordering::Relaxed);
+        self.start_local()
+    }
+
+    pub fn restart_local(&mut self) -> Result<(), String> {
+        if self.settings.mode != Mode::Local {
+            return Ok(());
+        }
+        self.disconnect();
+        self.stop_local();
+        self.start_local()
+    }
+
+    fn start_local(&mut self) -> Result<(), String> {
+        let data = self.file.0.with_file_name("bot");
+        self.sidecar = Some(local::spawn(&self.settings.local_owner_id, data)?);
+        self.local = LocalStatus {
+            state: "starting",
+            ..Default::default()
+        };
+        self.link.lock().unwrap().message.clear();
+        Ok(())
+    }
+
+    fn stop_local(&mut self) {
+        self.sidecar = None; // beendet den Prozess
+        self.local = LocalStatus::default();
+    }
+
+    fn local_failed(&mut self, message: String) {
+        self.local.state = "error";
+        self.local.message = message.clone();
+        self.link.lock().unwrap().message = message;
+    }
+
+    fn follow_local(&mut self) {
+        let events = match &mut self.sidecar {
+            Some(s) => s.poll(),
+            None => return,
+        };
+        for event in events {
+            match event {
+                LocalEvent::Ready {
+                    port,
+                    code,
+                    bot,
+                    invite,
+                    servers,
+                } => {
+                    self.local = LocalStatus {
+                        state: "running",
+                        message: String::new(),
+                        bot,
+                        invite,
+                        servers,
+                    };
+                    let url = format!("ws://127.0.0.1:{port}/relay");
+                    self.open(url, Credential::Code(code), false);
+                }
+                LocalEvent::Servers { servers } => self.local.servers = servers,
+                LocalEvent::Error { message, .. } => self.local_failed(message),
+                LocalEvent::Exited => {
+                    self.disconnect();
+                    self.sidecar = None;
+                    // eine genauere Meldung des Bots bleibt stehen
+                    let message = if self.local.state == "error" {
+                        self.local.message.clone()
+                    } else {
+                        "Der lokale Bot wurde unerwartet beendet.".into()
+                    };
+                    self.local_failed(message);
+                }
+            }
+        }
+    }
+
+    /// Lokal: Bot beenden und Token vergessen. Sonst: beim Server abmelden.
     pub fn unpair(&mut self) {
         self.disconnect();
-        secret::delete(&self.settings.server_url);
+        if self.settings.mode == Mode::Local {
+            self.stop_local();
+            secret::delete(TOKEN_KEY);
+        } else {
+            secret::delete(&self.settings.server_url);
+        }
         self.paired.store(false, Ordering::Relaxed);
     }
 
@@ -305,6 +433,11 @@ impl Engine {
         let offline = self.link.lock().unwrap().state == "offline";
         if offline {
             self.connect()?;
+            if self.settings.mode == Mode::Local {
+                return Err(
+                    "Der eigene Bot ist noch nicht bereit. Gleich noch einmal versuchen.".into(),
+                );
+            }
         }
         let connection = self.connection.as_ref().ok_or("Keine Verbindung.")?;
         let Some(this_run) = self.capture.switch.start() else {
@@ -365,11 +498,13 @@ impl Engine {
     /// Programmende: Aufnahme beenden und alle Lautstärken zurückgeben.
     pub fn shutdown(&mut self) {
         self.disconnect();
+        self.stop_local();
         self.mute.shutdown();
     }
 
     /// Hat die Aufnahme von selbst aufgehört, soll auch der Bot still werden.
     pub fn reconcile(&mut self) {
+        self.follow_local();
         if let Some(c) = &self.connection {
             if *c.streaming.borrow() && !self.capture.switch.running() {
                 c.streaming.send_replace(false);

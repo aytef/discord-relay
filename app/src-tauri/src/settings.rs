@@ -13,9 +13,23 @@ pub enum Selection {
     All,
 }
 
+/// Wo der Bot läuft.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// Irgendwo anders; die App kennt seine Adresse.
+    #[default]
+    Remote,
+    /// Mitgeliefert: die App startet ihn selbst.
+    Local,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    pub mode: Mode,
+    /// Nur lokal: die eigene Discord-Benutzer-ID. Der Token dazu liegt im Schlüsselspeicher, nicht hier.
+    pub local_owner_id: String,
     pub server_url: String,
     pub selection: Option<Selection>,
     /// 1.0 = unverändert.
@@ -28,6 +42,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            mode: Mode::Remote,
+            local_owner_id: String::new(),
             server_url: String::new(),
             selection: None,
             volume: 1.0,

@@ -21,6 +21,8 @@ mod mixer;
 #[cfg(any(windows, target_os = "macos"))]
 mod engine;
 #[cfg(any(windows, target_os = "macos"))]
+mod local;
+#[cfg(any(windows, target_os = "macos"))]
 mod secret;
 #[cfg(any(windows, target_os = "macos"))]
 mod settings;
@@ -56,6 +58,14 @@ mod ui {
     #[tauri::command]
     fn unpair(engine: Shared) {
         engine.lock().unwrap().unpair()
+    }
+    #[tauri::command]
+    fn setup_local(engine: Shared, owner_id: String, token: String) -> Result<(), String> {
+        engine.lock().unwrap().setup_local(&owner_id, &token)
+    }
+    #[tauri::command]
+    fn restart_local(engine: Shared) -> Result<(), String> {
+        engine.lock().unwrap().restart_local()
     }
     #[tauri::command]
     fn connect(engine: Shared) -> Result<(), String> {
@@ -114,8 +124,8 @@ mod ui {
             .setup(|app| {
                 let file = SettingsFile(app.path().app_config_dir()?.join("settings.json"));
                 let mut engine = Engine::new(file);
-                // gekoppelt: gleich verbinden (gesendet wird erst nach „Start“)
-                let _ = engine.connect();
+                // eingerichtet: gleich verbinden bzw. den eigenen Bot starten (gesendet wird erst nach „Start“)
+                engine.launch();
                 app.manage(Mutex::new(engine));
                 crate::tray::install(app)?;
                 Ok(())
@@ -126,6 +136,8 @@ mod ui {
                 pair,
                 unpair,
                 connect,
+                setup_local,
+                restart_local,
                 start,
                 stop,
                 leave,

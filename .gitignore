@@ -6,5 +6,6 @@ data/
 *.log
 node_modules/
 dist/
+app/src-tauri/binaries/
 target/
 tools/macos-probe/RelayProbe.app/

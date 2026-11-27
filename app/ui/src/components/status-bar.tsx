@@ -10,16 +10,19 @@ const Dot = ({ state }: { state: Snapshot["link"]["state"] }) => (
 );
 
 /** Feste Fußzeile: Verbindung zum Bot und sein Sprachkanal. Ein Klick auf die Verbindung zeigt die Messwerte. */
-export function StatusBar({ link }: { link?: Snapshot["link"] }) {
+export function StatusBar({ link, localBot }: { link?: Snapshot["link"]; localBot?: Snapshot["local"] | null }) {
   const state = link?.state ?? "offline";
   const bot = link?.bot;
   // ein Kanalname von vor einem Abbruch zählt nicht
   const channel = state === "online" ? bot?.channel : null;
-  const text = channel ? `${bot!.streaming ? "spielt in" : "bot ist in"} „${channel}“` : "";
+  // eigener Bot: sagen, worauf man gerade wartet oder was noch fehlt
+  const own = !localBot ? "" : localBot.state === "starting" ? "eigener bot startet …" : localBot.state === "running" && localBot.servers === 0 ? "bot einladen: siehe einstellungen" : "";
+  const text = channel ? `${bot!.streaming ? "spielt in" : "bot ist in"} „${channel}“` : own;
   // Messwerte gibt es nur, während wirklich gespielt wird
   const value = (n: number | undefined, unit = "") => (state === "online" && bot?.streaming && n !== undefined ? `${n}${unit}` : "–");
   const rows = [
     ["verbindung", BADGE[state]],
+    ["bot", localBot ? "eigener (auf diesem rechner)" : "server"],
     ["sprachkanal", channel ?? "–"],
     ["puffer", value(bot && bot.buffered * 20, " ms")],
     ["aussetzer", value(bot?.underruns)],

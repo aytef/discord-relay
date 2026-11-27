@@ -7,5 +7,6 @@ pub mod mute;
 pub mod procs;
 pub mod protocol;
 pub mod resample;
+pub mod sidecar;
 pub mod status_icon;
 pub mod switch;

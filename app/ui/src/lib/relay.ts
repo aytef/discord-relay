@@ -8,8 +8,11 @@ export const invoke = <T = void>(command: string, args?: Record<string, unknown>
 
 export type Selection = { kind: "app"; name: string; pid: number } | { kind: "allExceptDiscord" } | { kind: "all" };
 export type AudioApp = { name: string; pid: number; playing: boolean };
+/** Der mitgelieferte Bot. */
+export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; message: string; bot: string; invite: string; servers: number };
 export type Snapshot = {
-  settings: { serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
+  local: LocalBot;
+  settings: { mode: "remote" | "local"; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
   paired: boolean;
   link: { state: "offline" | "connecting" | "online" | "retrying"; message: string; bot: { streaming: boolean; channel: string | null; buffered: number; dropped: number; underruns: number } };
   streaming: boolean;

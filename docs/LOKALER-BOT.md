@@ -35,9 +35,17 @@ Start mit `RELAY_LOCAL=1`, `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DATA_DIR`. Eine
 
 `/pair`, `/unpair` und die zugehörigen Knöpfe sind lokal gesperrt.
 
-**App, offen:** Auswahl „lokal / Server-Adresse“, Eingabe von Token und eigener Benutzer-ID, Token im Schlüsselspeicher (nur als Umgebungsvariable
-weitergeben), Beiprogramm je Plattform bauen und einbinden, automatisch koppeln (Kopplung nicht dauerhaft an den wechselnden Port binden),
-Einrichtungsanleitung für die eigene Discord-Anwendung.
+**App, eingebaut:** Reiter „server-adresse / eigener bot“, Token im Schlüsselspeicher (Weitergabe nur als Umgebungsvariable), Start und Überwachung
+(`app/core/src/sidecar.rs`, `app/src-tauri/src/local.rs`), automatische Kopplung ohne gespeicherten Schlüssel, Einladungslink und Neustart in den
+Einstellungen. Tauri baut das Beiprogramm vor jedem Bau selbst (`bot/tools/sidecar.ts`), nur für das System, auf dem gebaut wird.
+Unter macOS ist dafür „Hardened Runtime“ abgeschaltet; für eine Notarisierung braucht das Beiprogramm JIT-Entitlements.
+
+**Auf Windows und macOS noch zu prüfen:**
+1. `cargo tauri build` läuft durch; die App enthält `relay-bot` neben sich.
+2. Eigener Bot einrichten (eigene Test-Anwendung): Status „läuft“, einladen, `/test` hörbar, Start in der App spielt.
+3. App beenden und auch hart abschießen: kein Prozess `relay-bot` bleibt übrig. Unter Windows erscheint kein Konsolenfenster.
+4. Falscher Token: verständliche Meldung.
+5. Zurück zum Server-Modus: entfernen, mit Adresse und Code koppeln.
 
 ## Vor einer Veröffentlichung
 Signierung und Apple-Notarisierung (auch des Beiprogramms), Lizenz und Drittlizenzen, Updates.

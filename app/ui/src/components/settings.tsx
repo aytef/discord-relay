@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { LocalBot } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -54,8 +55,8 @@ function Appearance() {
   );
 }
 
-/** Mit welchem Bot die App gekoppelt ist, und das Entkoppeln. */
-function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUrl: string; onUnpair: () => void }) {
+/** Ein Knopf, der erst beim zweiten Klick wirkt. */
+function Confirm({ id, label, question, onConfirm }: { id: string; label: string; question: string; onConfirm: () => void }) {
   const [confirming, setConfirming] = useState(false);
   // die Rückfrage vor dem Entkoppeln verfällt von selbst
   useEffect(() => {
@@ -63,6 +64,37 @@ function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUr
     const timer = setTimeout(() => setConfirming(false), 5000);
     return () => clearTimeout(timer);
   }, [confirming]);
+  return (
+    <Button id={id} variant={confirming ? "destructive" : "outline"} className="w-full font-mono text-xs"
+      onClick={() => { if (!confirming) return setConfirming(true); setConfirming(false); onConfirm(); }}>{confirming ? question : label}</Button>
+  );
+}
+
+const LOCAL_STATE = { stopped: "angehalten", starting: "startet …", running: "läuft", error: "fehler" };
+
+function LocalConnection({ bot, onRestart, onRemove }: { bot: LocalBot; onRestart: () => void; onRemove: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-3">
+      <Group label="eigener bot" aside={<span id="local-state">{LOCAL_STATE[bot.state]}</span>}>
+        <p id="local-bot" className="text-xs break-words text-muted-foreground select-text">
+          {bot.state === "running" ? `${bot.bot} · auf ${bot.servers} Server${bot.servers === 1 ? "" : "n"}` : bot.message || "Läuft nur, solange die App offen ist."}
+        </p>
+        {bot.invite && (
+          <div className="flex gap-2">
+            <p id="invite" title="Im Browser öffnen, um den Bot auf einen Server einzuladen" className="min-w-0 flex-1 truncate rounded-sm border px-3 py-1.5 font-mono text-[11px] select-text">{bot.invite}</p>
+            <Button id="copy-invite" variant="outline" className="font-mono text-xs" onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? "kopiert" : "einladen: link kopieren"}</Button>
+          </div>
+        )}
+      </Group>
+      <Button id="restart" variant="outline" className="w-full font-mono text-xs" onClick={onRestart}>bot neu starten</Button>
+      <Confirm id="unpair" label="eigenen bot entfernen" question="wirklich? der token wird gelöscht" onConfirm={onRemove} />
+    </div>
+  );
+}
+
+/** Mit welchem Bot die App gekoppelt ist, und das Entkoppeln. */
+function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUrl: string; onUnpair: () => void }) {
   if (!paired) return <p className="text-xs text-muted-foreground">Nicht gekoppelt. Zurück zur Startansicht, um zu koppeln.</p>;
   return (
     <div className="space-y-5">
@@ -71,16 +103,16 @@ function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUr
       </Group>
       <Group label="kopplung">
         <p className="text-xs text-muted-foreground">Zum erneuten Koppeln brauchst du einen neuen Code: dem Bot per Direktnachricht /pair schicken.</p>
-        <Button id="unpair" variant={confirming ? "destructive" : "outline"} className="w-full font-mono text-xs"
-          onClick={() => { if (!confirming) return setConfirming(true); setConfirming(false); onUnpair(); }}>{confirming ? "wirklich entkoppeln?" : "entkoppeln"}</Button>
+        <Confirm id="unpair" label="entkoppeln" question="wirklich entkoppeln?" onConfirm={onUnpair} />
       </Group>
     </div>
   );
 }
 
-type Props = { paired: boolean; serverUrl: string; onUnpair: () => void; onDone: () => void };
+type Props = { paired: boolean; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
 
-export function Settings({ paired, serverUrl, onUnpair, onDone }: Props) {
+/** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
+export function Settings({ paired, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -91,7 +123,9 @@ export function Settings({ paired, serverUrl, onUnpair, onDone }: Props) {
         </TabsList>
       </div>
       <TabsContent value="appearance" className="px-4 py-3"><Appearance /></TabsContent>
-      <TabsContent value="connection" className="px-4 py-3"><Connection paired={paired} serverUrl={serverUrl} onUnpair={onUnpair} /></TabsContent>
+      <TabsContent value="connection" className="px-4 py-3">
+        {paired && localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onRemove={onUnpair} /> : <Connection paired={paired} serverUrl={serverUrl} onUnpair={onUnpair} />}
+      </TabsContent>
     </Tabs>
   );
 }
