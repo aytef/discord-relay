@@ -70,6 +70,16 @@ pub struct TrayState {
     pub health: Health,
 }
 
+/// „Gekoppelt“ heißt: für die gewählte Art ist alles eingerichtet.
+fn configured(settings: &Settings) -> bool {
+    match settings.mode {
+        Mode::Remote => {
+            !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some()
+        }
+        Mode::Local => !settings.local_owner_id.is_empty() && secret::load(TOKEN_KEY).is_some(),
+    }
+}
+
 impl Engine {
     pub fn new(file: SettingsFile) -> Self {
         let settings = file.load();
@@ -121,13 +131,7 @@ impl Engine {
                 },
             )
         };
-        // „gekoppelt“ heißt: für die gewählte Art ist alles eingerichtet
-        let paired = Arc::new(AtomicBool::new(match settings.mode {
-            Mode::Remote => {
-                !settings.server_url.is_empty() && secret::load(&settings.server_url).is_some()
-            }
-            Mode::Local => !settings.local_owner_id.is_empty() && secret::load(TOKEN_KEY).is_some(),
-        }));
+        let paired = Arc::new(AtomicBool::new(configured(&settings)));
         Self {
             mute_local,
             mute_note,
@@ -301,7 +305,29 @@ impl Engine {
         Ok(())
     }
 
-    /// Beim Programmstart: tun, was für die gewählte Art nötig ist. Fehler stehen danach in der Meldung.
+    /// Zwischen Server-Adresse und eigenem Bot wechseln. Beide Einrichtungen bleiben gespeichert; fehlt die der neuen Art,
+    /// zeigt die Oberfläche die Einrichtung.
+    pub fn set_mode(&mut self, mode: Mode) -> Result<(), String> {
+        if mode == self.settings.mode {
+            return Ok(());
+        }
+        let previous = self.settings.mode;
+        self.settings.mode = mode;
+        if let Err(e) = self.file.save(&self.settings) {
+            self.settings.mode = previous;
+            return Err(e);
+        }
+        self.disconnect();
+        self.stop_local(); // der eigene Bot läuft nur, solange er benutzt wird
+        self.paired
+            .store(configured(&self.settings), Ordering::Relaxed);
+        if self.paired.load(Ordering::Relaxed) {
+            self.launch();
+        }
+        Ok(())
+    }
+
+    /// Beim Programmstart und nach einem Wechsel: tun, was für die gewählte Art nötig ist. Fehler stehen danach in der Meldung.
     pub fn launch(&mut self) {
         if let Err(e) = self.connect() {
             if self.settings.mode == Mode::Local && self.paired.load(Ordering::Relaxed) {

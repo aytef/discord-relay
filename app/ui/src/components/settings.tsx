@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { LocalBot } from "@/lib/relay";
+import type { LocalBot, Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -93,11 +93,24 @@ function LocalConnection({ bot, onRestart, onRemove }: { bot: LocalBot; onRestar
   );
 }
 
-/** Mit welchem Bot die App gekoppelt ist, und das Entkoppeln. */
-function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUrl: string; onUnpair: () => void }) {
-  if (!paired) return <p className="text-xs text-muted-foreground">Nicht gekoppelt. Zurück zur Startansicht, um zu koppeln.</p>;
+const MODES: { id: Mode; label: string }[] = [{ id: "remote", label: "server-adresse" }, { id: "local", label: "eigener bot" }];
+
+/** Zwischen beiden Arten wechseln; die Einrichtung der anderen bleibt gespeichert. */
+function ModeSwitch({ mode, onSwitch }: { mode: Mode; onSwitch: (mode: Mode) => void }) {
   return (
-    <div className="space-y-5">
+    <div role="radiogroup" aria-label="Welcher Bot" title="Wechseln entfernt nichts: beide Einrichtungen bleiben gespeichert." className="flex overflow-hidden rounded-sm border font-mono text-xs">
+      {MODES.map((m) => (
+        <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => mode !== m.id && onSwitch(m.id)}
+          className={cn("flex-1 cursor-pointer px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", mode === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{m.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Mit welchem Bot die App gekoppelt ist, und das Entkoppeln. */
+function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () => void }) {
+  return (
+    <div className="space-y-3">
       <Group label="server">
         <p id="server" className="rounded-sm border px-3 py-2 font-mono text-xs break-all select-text">{serverUrl}</p>
       </Group>
@@ -109,10 +122,10 @@ function Connection({ paired, serverUrl, onUnpair }: { paired: boolean; serverUr
   );
 }
 
-type Props = { paired: boolean; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
+type Props = { paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
 
 /** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
-export function Settings({ paired, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
+export function Settings({ paired, mode, onSwitch, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -124,7 +137,15 @@ export function Settings({ paired, serverUrl, localBot, onRestart, onUnpair, onD
       </div>
       <TabsContent value="appearance" className="px-4 py-3"><Appearance /></TabsContent>
       <TabsContent value="connection" className="px-4 py-3">
-        {paired && localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onRemove={onUnpair} /> : <Connection paired={paired} serverUrl={serverUrl} onUnpair={onUnpair} />}
+        <div className="space-y-3">
+          <ModeSwitch mode={mode} onSwitch={onSwitch} />
+          {!paired ? (
+            <>
+              <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? "Der eigene Bot ist noch nicht eingerichtet." : "Noch mit keinem Server gekoppelt."}</p>
+              <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>jetzt einrichten</Button>
+            </>
+          ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
+        </div>
       </TabsContent>
     </Tabs>
   );

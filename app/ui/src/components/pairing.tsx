@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Mode } from "@/lib/relay";
 
 const label = "mb-1 block font-mono text-[11px] text-muted-foreground";
 // Länge wie der Code des Bots (XXXX-XXXX); den Bindestrich zeigt das Feld selbst
@@ -72,7 +73,9 @@ function Local({ ownerId, onSetup }: { ownerId: string; onSetup: (ownerId: strin
 }
 
 type Props = {
-  mode: "remote" | "local";
+  mode: Mode;
+  /** Der Reiter IST die gewählte Art: ist sie schon eingerichtet, geht es damit direkt weiter. */
+  onMode: (mode: Mode) => void;
   serverUrl: string;
   ownerId: string;
   onPair: (url: string, code: string) => Promise<boolean>;
@@ -80,9 +83,9 @@ type Props = {
 };
 
 /** Einrichtung: entweder mit einem laufenden Bot koppeln oder den mitgelieferten starten. */
-export function Pairing({ mode, serverUrl, ownerId, onPair, onSetup }: Props) {
+export function Pairing({ mode, onMode, serverUrl, ownerId, onPair, onSetup }: Props) {
   return (
-    <Tabs defaultValue={mode} className="gap-0">
+    <Tabs value={mode} onValueChange={(v) => onMode(v as Mode)} className="gap-0">
       <div className="border-b px-3 py-2">
         <TabsList className="w-full">
           <TabsTrigger value="remote" className="font-mono text-xs">server-adresse</TabsTrigger>

@@ -34,7 +34,7 @@ mod tray;
 #[cfg(any(windows, target_os = "macos"))]
 mod ui {
     use crate::engine::{Engine, Snapshot};
-    use crate::settings::{Selection, SettingsFile};
+    use crate::settings::{Mode, Selection, SettingsFile};
     use relay_core::apps::App;
     use std::sync::Mutex;
     use tauri::{Manager, State};
@@ -62,6 +62,10 @@ mod ui {
     #[tauri::command]
     fn setup_local(engine: Shared, owner_id: String, token: String) -> Result<(), String> {
         engine.lock().unwrap().setup_local(&owner_id, &token)
+    }
+    #[tauri::command]
+    fn set_mode(engine: Shared, mode: Mode) -> Result<(), String> {
+        engine.lock().unwrap().set_mode(mode)
     }
     #[tauri::command]
     fn restart_local(engine: Shared) -> Result<(), String> {
@@ -138,6 +142,7 @@ mod ui {
                 connect,
                 setup_local,
                 restart_local,
+                set_mode,
                 start,
                 stop,
                 leave,

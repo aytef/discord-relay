@@ -13,7 +13,12 @@ Kommt in den Sprachkanal von `DISCORD_OWNER_ID`, spielt den Testton und folgt be
 | Linux x64 | 11,2 MB (LZMA 3,3) | 112,0 MB (LZMA 40,0) |
 
 Mit vollem Funktionsumfang wird die Go-Datei etwas größer. Alle drei Ziele lassen sich von Linux aus bauen (kein C-Code).
-Geprüft: `go vet`, `go test -race`, Start im leeren Container bis zur Anmeldung. **Noch nicht geprüft: eine echte Sprachverbindung.**
+Geprüft: `go vet`, `go test -race`, Start im leeren Container.
+
+**Hörtest (2026-11-27):** Der Testton war in Discord hörbar, die DAVE-Verbindung steht also. **Aber erst 15 Sekunden nach dem Beitritt:** Das Log zeigt
+„commit not confirmed by Discord, triggering recovery“, „no MLS group after processing proposals“ und „invalid commit or welcome, MLS state reset“; erst die
+Erholung führte zum Ziel. Ein einzelner Versuch, die Ursache ist offen. **Muss vor einem Nachbau geklärt werden** (Bun-Variante: kein solcher Hänger bekannt).
+Im Log steht nur ein Beitritt auf einem Server: **Folgen bei Kanal- und Serverwechsel ist noch nicht belegt.**
 Im Container braucht die Datei die Wurzelzertifikate des Systems (`/etc/ssl/certs`).
 
 ## Bauen und testen

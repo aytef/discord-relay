@@ -10,9 +10,10 @@ export type Selection = { kind: "app"; name: string; pid: number } | { kind: "al
 export type AudioApp = { name: string; pid: number; playing: boolean };
 /** Der mitgelieferte Bot. */
 export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; message: string; bot: string; invite: string; servers: number };
+export type Mode = "remote" | "local";
 export type Snapshot = {
   local: LocalBot;
-  settings: { mode: "remote" | "local"; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
+  settings: { mode: Mode; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
   paired: boolean;
   link: { state: "offline" | "connecting" | "online" | "retrying"; message: string; bot: { streaming: boolean; channel: string | null; buffered: number; dropped: number; underruns: number } };
   streaming: boolean;
