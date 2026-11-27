@@ -20,11 +20,13 @@ type Options = {
   remove: (userId: string) => boolean;
   /** Antwort für „Zurück zum Status“ */
   panel: (userId: string) => ReturnType<typeof relayPanel>;
+  /** in der Companion-App gibt es keine weiteren Benutzer, nur „Serverfolgen“ */
+  local?: boolean;
 };
 
 export type ManageInteraction = ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
 
-export function createManagement({ client, access, settings, remove, panel }: Options) {
+export function createManagement({ client, access, settings, remove, panel, local }: Options) {
   const directories = () => [...client.guilds.cache.values()].map(directory);
   const view = (v: Parameters<typeof usersMessage>[1] = {}) => ({ ...usersMessage(access.list(), v), allowedMentions: { parse: [] as never[] } });
 
@@ -40,6 +42,8 @@ export function createManagement({ client, access, settings, remove, panel }: Op
     const refuse = (content: string) => i.reply({ content, flags: MessageFlags.Ephemeral });
     if (!access.isOwner(i.user.id)) return void (await refuse("Das darf nur der Verwalter des Bots."));
     if (i.inGuild()) return void (await refuse("Das geht nur in der Direktnachricht an mich."));
+    // alte Nachrichten aus dem Serverbetrieb behalten ihre Knöpfe
+    if (local && i.customId !== USERS.follow) return void (await refuse("Dieser Bot läuft lokal in der Companion-App. Dort gibt es keine weiteren Benutzer."));
 
     if (i.isButton()) {
       if (i.customId === USERS.open) await i.update(view());

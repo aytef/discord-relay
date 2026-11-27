@@ -32,6 +32,8 @@ export type RelayState = { paired: boolean; connected: boolean; sending: boolean
   manager?: boolean;
   /** Stand der Option „Serverfolgen“ (nur für den Verwalter) */
   followServers?: boolean;
+  /** läuft in der Companion-App: sie koppelt sich selbst, und andere Geräte erreichen den Bot nicht */
+  local?: boolean;
 };
 
 /** Antwort auf /relay: Zustand auf einen Blick, darunter Koppeln, Entkoppeln und Aktualisieren. `now` in Millisekunden. */
@@ -44,6 +46,7 @@ export function relayPanel(s: RelayState, now: number) {
     .setFooter({ text: "Bot: Bun-Variante" }) // welche Variante läuft, sieht man sonst nicht (siehe bot-go)
     .setDescription(`${!s.paired ? "Keine App gekoppelt." : s.connected ? "Die App ist verbunden." : "Gekoppelt, aber die App ist gerade nicht verbunden."}\nStand: <t:${Math.floor(now / 1000)}:T>`)
     .addFields(
+      field("Betrieb", s.local ? "Lokal in der Companion-App" : "Über einen Server"),
       field("Gekoppelt", yesNo(s.paired)), field("App verbunden", yesNo(s.connected)), field("Sendet", yesNo(s.sending)),
       field("Sprachkanal", s.channel?.slice(0, 100) || "–"),
     );
@@ -51,8 +54,10 @@ export function relayPanel(s: RelayState, now: number) {
   if (s.sending) embed.addFields(field("Puffer", `${s.buffered * 20} ms`), field("Aussetzer · verworfen", `${s.underruns} · ${s.dropped}`));
   const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    button(BUTTON.pair, s.paired ? "Neu koppeln" : "Koppeln", ButtonStyle.Primary),
-    button(BUTTON.unpair, "Entkoppeln", ButtonStyle.Danger).setDisabled(!s.paired),
+    ...(s.local ? [] : [
+      button(BUTTON.pair, s.paired ? "Neu koppeln" : "Koppeln", ButtonStyle.Primary),
+      button(BUTTON.unpair, "Entkoppeln", ButtonStyle.Danger).setDisabled(!s.paired),
+    ]),
     button(BUTTON.refresh, "Aktualisieren", ButtonStyle.Secondary),
   );
   const rows = [row];
@@ -61,7 +66,7 @@ export function relayPanel(s: RelayState, now: number) {
     embed.addFields(field("Serverfolgen", on ? "an" : "aus"));
     // eigene Reihe: so sind die Verwalter-Optionen von den eigenen Knöpfen getrennt
     rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary),
+      ...(s.local ? [] : [button(USERS.open, "Benutzer verwalten", ButtonStyle.Secondary)]),
       button(USERS.follow, on ? "Serverfolgen ausschalten" : "Serverfolgen einschalten", on ? ButtonStyle.Secondary : ButtonStyle.Success),
     ));
   }

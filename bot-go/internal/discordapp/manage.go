@@ -17,6 +17,8 @@ import (
 
 const ownerNeeded = "Das darf nur der Verwalter des Bots."
 
+const localUsers = "Dieser Bot läuft lokal in der Companion-App. Dort gibt es keine weiteren Benutzer."
+
 func isManagement(customID string) bool { return strings.HasPrefix(customID, "users:") }
 
 // guildDirectory sucht auf einem Server. Beides geht ohne die privilegierte Berechtigung „Server Members“.
@@ -85,12 +87,15 @@ func (a *App) allow(c Candidate) string {
 	return c.Name + " ist freigeschaltet. Zum Koppeln schickt die Person dem Bot per DM /relay."
 }
 
-func (a *App) managementDenied(user string, guild *snowflake.ID) string {
+func (a *App) managementDenied(id, user string, guild *snowflake.ID) string {
 	switch {
 	case !a.Access.IsOwner(user):
 		return ownerNeeded
 	case guild != nil:
 		return dmNeeded
+	// alte Nachrichten aus dem Serverbetrieb behalten ihre Knöpfe
+	case a.Config.Local && id != UsersFollow:
+		return localUsers
 	}
 	return ""
 }
@@ -98,7 +103,7 @@ func (a *App) managementDenied(user string, guild *snowflake.ID) string {
 func (a *App) onManageComponent(e *events.ComponentInteractionCreate) {
 	id, user := e.Data.CustomID(), e.User().ID.String()
 	what := "Verwaltung " + id
-	if text := a.managementDenied(user, e.GuildID()); text != "" {
+	if text := a.managementDenied(id, user, e.GuildID()); text != "" {
 		a.report(what, e.CreateMessage(private(text)))
 		return
 	}
@@ -160,7 +165,7 @@ func (a *App) onModal(e *events.ModalSubmitInteractionCreate) {
 		return
 	}
 	what := "Verwaltung " + UsersModal
-	if text := a.managementDenied(e.User().ID.String(), e.GuildID()); text != "" {
+	if text := a.managementDenied(e.Data.CustomID, e.User().ID.String(), e.GuildID()); text != "" {
 		a.report(what, e.CreateMessage(private(text)))
 		return
 	}

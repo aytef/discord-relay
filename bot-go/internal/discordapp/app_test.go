@@ -116,6 +116,22 @@ func TestPanelFarbeKnoepfeUndVerwalterReihe(t *testing.T) {
 	}
 }
 
+func TestPanelLokalOhneKoppelnUndBenutzer(t *testing.T) {
+	local := state
+	local.Local, local.Manager, local.FollowServers = true, true, true
+	m := RelayPanel(local, time.Unix(0, 0))
+	if ids(t, m) != "relay:refresh | users:follow" || fieldValue(m, "Betrieb") != "Lokal in der Companion-App" {
+		t.Fatal(ids(t, m), m.Embeds[0].Fields)
+	}
+	local.Manager = false
+	if got := ids(t, RelayPanel(local, time.Unix(0, 0))); got != "relay:refresh" {
+		t.Fatal(got)
+	}
+	if got := fieldValue(RelayPanel(state, time.Unix(0, 0)), "Betrieb"); got != "Über einen Server" {
+		t.Fatal(got)
+	}
+}
+
 func TestEntkoppelnUndBestaetigung(t *testing.T) {
 	if UnpairedMessage(true).Embeds[0].Title != "App entkoppelt" || UnpairedMessage(false).Embeds[0].Title != "Keine App gekoppelt" {
 		t.Fatal("Titel")

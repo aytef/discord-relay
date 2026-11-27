@@ -96,6 +96,8 @@ type RelayState struct {
 	BusyBy string
 	// Manager zeigt dem Verwalter seine Optionen
 	Manager, FollowServers bool
+	// Local: läuft in der Companion-App; sie koppelt sich selbst, und andere Geräte erreichen den Bot nicht
+	Local bool
 }
 
 func yesNo(v bool) string {
@@ -125,7 +127,11 @@ func RelayPanel(s RelayState, now time.Time) Message {
 	if s.Channel != nil && *s.Channel != "" {
 		channel = truncate(*s.Channel, 100)
 	}
-	fields := []discord.EmbedField{field("Gekoppelt", yesNo(s.Paired), true), field("App verbunden", yesNo(s.Connected), true),
+	mode := "Über einen Server"
+	if s.Local {
+		mode = "Lokal in der Companion-App"
+	}
+	fields := []discord.EmbedField{field("Betrieb", mode, true), field("Gekoppelt", yesNo(s.Paired), true), field("App verbunden", yesNo(s.Connected), true),
 		field("Sendet", yesNo(s.Sending), true), field("Sprachkanal", channel, true)}
 	if s.BusyBy != "" {
 		fields = append(fields, field("Bot belegt von", "<@"+s.BusyBy+">", true))
@@ -138,11 +144,11 @@ func RelayPanel(s RelayState, now time.Time) Message {
 	if s.Paired {
 		pairLabel = "Neu koppeln"
 	}
-	rows := []discord.LayoutComponent{discord.NewActionRow(
-		discord.NewPrimaryButton(pairLabel, ButtonPair),
-		discord.NewDangerButton("Entkoppeln", ButtonUnpair).WithDisabled(!s.Paired),
-		discord.NewSecondaryButton("Aktualisieren", ButtonRefresh),
-	)}
+	var own []discord.InteractiveComponent
+	if !s.Local {
+		own = append(own, discord.NewPrimaryButton(pairLabel, ButtonPair), discord.NewDangerButton("Entkoppeln", ButtonUnpair).WithDisabled(!s.Paired))
+	}
+	rows := []discord.LayoutComponent{discord.NewActionRow(append(own, discord.NewSecondaryButton("Aktualisieren", ButtonRefresh))...)}
 	if s.Manager {
 		state, follow := "aus", discord.NewSuccessButton("Serverfolgen einschalten", UsersFollow)
 		if s.FollowServers {
@@ -150,7 +156,11 @@ func RelayPanel(s RelayState, now time.Time) Message {
 		}
 		fields = append(fields, field("Serverfolgen", state, true))
 		// eigene Reihe: so sind die Verwalter-Optionen von den eigenen Knöpfen getrennt
-		rows = append(rows, discord.NewActionRow(discord.NewSecondaryButton("Benutzer verwalten", UsersOpen), follow))
+		var options []discord.InteractiveComponent
+		if !s.Local {
+			options = append(options, discord.NewSecondaryButton("Benutzer verwalten", UsersOpen))
+		}
+		rows = append(rows, discord.NewActionRow(append(options, follow)...))
 	}
 	return Message{Embeds: []discord.Embed{{Color: color, Title: "Relay-Status",
 		Description: fmt.Sprintf("%s\nStand: <t:%d:T>", summary, now.Unix()), Fields: fields,

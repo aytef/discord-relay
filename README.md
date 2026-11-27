@@ -146,7 +146,7 @@ solange die App läuft, und braucht weder Server noch Reverse Proxy.
 3. Beides in der App eingeben. Der Token liegt im Schlüsselspeicher des Systems.
 4. **Einstellungen → verbindung → einladen** öffnet den Link im Browser (das Symbol daneben kopiert ihn); lade den Bot auf deinen Server ein. Dort kannst du den Bot auch anhalten („bot stoppen“) und wieder starten; „Start“ im Player und der nächste Programmstart starten ihn ebenfalls.
 
-Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Die Verwalter-Optionen unter `/relay` gibt es auch hier, andere Geräte erreichen den Bot aber nicht.
+Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Unter `/relay` fehlen deshalb „Koppeln“, „Entkoppeln“ und „Benutzer verwalten“ (andere Geräte erreichen den Bot nicht), „Serverfolgen“ bleibt. Das Feld „Betrieb“ zeigt, ob der Bot lokal oder über einen Server läuft.
 
 ## 5. Benutzen
 

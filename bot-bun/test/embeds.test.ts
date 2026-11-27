@@ -20,13 +20,23 @@ test("Panel: Farbe nach Zustand, Messwerte nur beim Senden", () => {
   const color = (s: Partial<typeof state>) => relayPanel({ ...state, ...s }, 0).embeds[0]!.toJSON().color;
   expect([color({}), color({ connected: false }), color({ paired: false, connected: false })]).toEqual([0x22c55e, 0xfacc15, 0xef4444]);
   const names = (s: Partial<typeof state>) => relayPanel({ ...state, ...s }, 0).embeds[0]!.toJSON().fields!.map((f) => f.name);
-  expect(names({})).toEqual(["Gekoppelt", "App verbunden", "Sendet", "Sprachkanal"]);
+  expect(names({})).toEqual(["Betrieb", "Gekoppelt", "App verbunden", "Sendet", "Sprachkanal"]);
   expect(names({ sending: true })).toContain("Puffer");
 });
 
 test("Panel: Entkoppeln nur, wenn etwas gekoppelt ist", () => {
   expect(buttons(relayPanel(state, 0))).toEqual([[BUTTON.pair, "Neu koppeln", false], [BUTTON.unpair, "Entkoppeln", false], [BUTTON.refresh, "Aktualisieren", false]]);
   expect(buttons(relayPanel({ ...state, paired: false }, 0))[1]).toEqual([BUTTON.unpair, "Entkoppeln", true]);
+});
+
+test("Panel lokal: ohne Koppeln, Entkoppeln und Benutzerverwaltung, Betrieb steht dabei", () => {
+  const ids = (p: ReturnType<typeof relayPanel>) => p.components.map((r) => r.toJSON().components.map((c: any) => c.custom_id));
+  const mode = (p: ReturnType<typeof relayPanel>) => p.embeds[0]!.toJSON().fields!.find((f) => f.name === "Betrieb")?.value;
+  const local = relayPanel({ ...state, local: true, manager: true, followServers: true }, 0);
+  expect(ids(local)).toEqual([[BUTTON.refresh], ["users:follow"]]);
+  expect(mode(local)).toBe("Lokal in der Companion-App");
+  expect(ids(relayPanel({ ...state, local: true }, 0))).toEqual([[BUTTON.refresh]]);
+  expect(mode(relayPanel(state, 0))).toBe("Über einen Server");
 });
 
 test("Entkoppeln und Bestätigung als Embed", () => {

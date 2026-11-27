@@ -33,7 +33,7 @@ Start mit `RELAY_LOCAL=1`, `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DATA_DIR`. Eine
 | `servers` | `servers` | Bot wurde einem Server hinzugefügt oder entfernt |
 | `error` | `code` (`config`, `token`, `network`, `unknown`), `message` | Start gescheitert, der Prozess endet |
 
-`/pair`, `/unpair` und die zugehörigen Knöpfe sind lokal gesperrt.
+`/pair`, `/unpair`, die zugehörigen Knöpfe und die Benutzerverwaltung sind lokal gesperrt; das `/relay`-Panel blendet sie aus und nennt unter „Betrieb“, dass der Bot lokal läuft.
 
 **App, eingebaut:** Reiter „server-adresse / eigener bot“, Token im Schlüsselspeicher (Weitergabe nur als Umgebungsvariable), Start und Überwachung
 (`app/core/src/sidecar.rs`, `app/src-tauri/src/local.rs`), automatische Kopplung ohne gespeicherten Schlüssel, Einladungslink und Neustart in den

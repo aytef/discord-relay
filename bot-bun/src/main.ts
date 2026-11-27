@@ -62,7 +62,7 @@ function noticeFor(userId: string) {
 
 const newPairing = (userId: string) => ({ embeds: [pairingEmbed(pairing.createCode(userId), Date.now() + CODE_TTL_MS, config.publicUrl)], flags: MessageFlags.Ephemeral } as const);
 const panel = (userId: string) => relayPanel({
-  ...arbiter.status(userId), paired: pairing.paired(userId), connected: relay.connected(userId), sending: arbiter.sending(userId), busyBy: arbiter.busyBy(userId), manager: access.isOwner(userId), followServers: settings.followServers,
+  ...arbiter.status(userId), paired: pairing.paired(userId), connected: relay.connected(userId), sending: arbiter.sending(userId), busyBy: arbiter.busyBy(userId), manager: access.isOwner(userId), followServers: settings.followServers, local: config.local,
 }, Date.now());
 /** Abmelden und sagen, ob es etwas abzumelden gab. */
 const unpair = (userId: string) => {
@@ -80,7 +80,7 @@ function removeUser(userId: string): boolean {
   return true;
 }
 
-const manage = createManagement({ client, access, settings, remove: removeUser, panel });
+const manage = createManagement({ client, access, settings, remove: removeUser, panel, local: config.local });
 const presence = createPresence({
   occupant: () => arbiter.occupant(),
   nameOf: async (id) => (await client.users.fetch(id)).displayName,
