@@ -30,6 +30,11 @@ impl Default for LocalStatus {
     }
 }
 
+/// Wurde der Bot mitinstalliert? Der Windows-Installer lässt ihn abwählen.
+pub fn available() -> bool {
+    program().is_ok()
+}
+
 /// Tauri legt das Beiprogramm neben die App (siehe `externalBin` in tauri.conf.json).
 fn program() -> Result<PathBuf, String> {
     let app = std::env::current_exe().map_err(|e| e.to_string())?;

@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NO_LOCAL_BOT } from "@/components/pairing";
 import type { LocalBot, Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
@@ -122,10 +123,10 @@ function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () =
   );
 }
 
-type Props = { paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
+type Props = { localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
 
 /** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
-export function Settings({ paired, mode, onSwitch, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
+export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -139,7 +140,7 @@ export function Settings({ paired, mode, onSwitch, serverUrl, localBot, onRestar
       <TabsContent value="connection" className="px-4 py-3">
         <div className="space-y-3">
           <ModeSwitch mode={mode} onSwitch={onSwitch} />
-          {!paired ? (
+          {mode === "local" && !localAvailable ? <p id="no-local-bot" className="text-xs text-muted-foreground">{NO_LOCAL_BOT}</p> : !paired ? (
             <>
               <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? "Der eigene Bot ist noch nicht eingerichtet." : "Noch mit keinem Server gekoppelt."}</p>
               <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>jetzt einrichten</Button>

@@ -13,6 +13,7 @@ export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; me
 export type Mode = "remote" | "local";
 export type Snapshot = {
   local: LocalBot;
+  localAvailable: boolean;
   settings: { mode: Mode; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
   paired: boolean;
   link: { state: "offline" | "connecting" | "online" | "retrying"; message: string; bot: { streaming: boolean; channel: string | null; buffered: number; dropped: number; underruns: number } };

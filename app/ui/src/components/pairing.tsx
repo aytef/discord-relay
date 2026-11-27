@@ -50,6 +50,9 @@ function Remote({ serverUrl, onPair }: { serverUrl: string; onPair: (url: string
   );
 }
 
+/** Steht überall dort, wo man den eigenen Bot wählen könnte, er aber nicht installiert ist. */
+export const NO_LOCAL_BOT = "Der Bot wurde nicht mitinstalliert. Führe den Installer noch einmal aus und wähle „Discord-Bot“ mit aus.";
+
 /** Eigener Bot, den die App selbst startet: dafür braucht sie seinen Token und deine Benutzer-ID. */
 function Local({ ownerId, onSetup }: { ownerId: string; onSetup: (ownerId: string, token: string) => Promise<boolean> }) {
   const [token, setToken] = useState("");
@@ -78,12 +81,13 @@ type Props = {
   onMode: (mode: Mode) => void;
   serverUrl: string;
   ownerId: string;
+  localAvailable: boolean;
   onPair: (url: string, code: string) => Promise<boolean>;
   onSetup: (ownerId: string, token: string) => Promise<boolean>;
 };
 
 /** Einrichtung: entweder mit einem laufenden Bot koppeln oder den mitgelieferten starten. */
-export function Pairing({ mode, onMode, serverUrl, ownerId, onPair, onSetup }: Props) {
+export function Pairing({ mode, onMode, serverUrl, ownerId, localAvailable, onPair, onSetup }: Props) {
   return (
     <Tabs value={mode} onValueChange={(v) => onMode(v as Mode)} className="gap-0">
       <div className="border-b px-3 py-2">
@@ -93,7 +97,9 @@ export function Pairing({ mode, onMode, serverUrl, ownerId, onPair, onSetup }: P
         </TabsList>
       </div>
       <TabsContent value="remote" className="px-4 py-3"><Remote serverUrl={serverUrl} onPair={onPair} /></TabsContent>
-      <TabsContent value="local" className="px-4 py-3"><Local ownerId={ownerId} onSetup={onSetup} /></TabsContent>
+      <TabsContent value="local" className="px-4 py-3">
+        {localAvailable ? <Local ownerId={ownerId} onSetup={onSetup} /> : <p id="no-local-bot" className="text-xs text-muted-foreground">{NO_LOCAL_BOT}</p>}
+      </TabsContent>
     </Tabs>
   );
 }

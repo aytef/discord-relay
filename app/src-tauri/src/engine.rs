@@ -46,6 +46,8 @@ pub struct Engine {
     /// der mitgelieferte Bot, solange er läuft
     sidecar: Option<Sidecar>,
     local: LocalStatus,
+    /// einmal beim Start festgestellt: die Oberfläche fragt den Stand oft ab
+    local_available: bool,
 }
 
 #[derive(Serialize)]
@@ -59,6 +61,8 @@ pub struct Snapshot {
     capture_note: String,
     mute_note: String,
     local: LocalStatus,
+    /// false: der Bot wurde bei der Installation abgewählt
+    local_available: bool,
 }
 
 /// Was das Menü im Infobereich anzeigen muss.
@@ -145,6 +149,7 @@ impl Engine {
             generation: Arc::new(AtomicU32::new(0)),
             sidecar: None,
             local: LocalStatus::default(),
+            local_available: local::available(),
         }
     }
 
@@ -158,6 +163,7 @@ impl Engine {
             capture_note: self.capture.note.lock().unwrap().clone(),
             mute_note: self.mute_note.lock().unwrap().clone(),
             local: self.local.clone(),
+            local_available: self.local_available,
         }
     }
 

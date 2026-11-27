@@ -96,8 +96,8 @@ func run() int {
 		bot.WithCacheConfigOpts(cache.WithCaches(cache.FlagGuilds, cache.FlagVoiceStates, cache.FlagChannels, cache.FlagRoles, cache.FlagMembers)),
 		bot.WithVoiceManagerConfigOpts(voiceOptions...),
 	)
-	if err != nil { // schlägt nur fehl, wenn sich aus dem Token nichts lesen lässt
-		return fail(cfg, "Discord-Token", err, local.TokenRejected())
+	if err != nil { // Token unlesbar oder Discord nicht erreichbar
+		return fail(cfg, "Discord-Client", err, local.ClientFailure(err))
 	}
 
 	app := &discordapp.App{Client: client, Config: cfg, Access: access, Pairing: pairing, Settings: settings, Log: log, TestTone: voice.TestTone}

@@ -63,6 +63,15 @@ func Failure(err error) Error {
 	return Error{"error", "unknown", strings.TrimSpace(string(message))}
 }
 
+// ClientFailure ordnet ein, warum sich der Discord-Client nicht anlegen ließ. disgo fragt dabei schon bei Discord an: ohne
+// Netz scheitert das genauso. Alles andere liegt am Token (aus ihm wird dort die Kennung des Bots gelesen).
+func ClientFailure(err error) Error {
+	if f := Failure(err); f.Code == "network" {
+		return f
+	}
+	return TokenRejected()
+}
+
 // TokenRejected ist die Meldung zu einem Token, den Discord nicht annimmt.
 func TokenRejected() Error {
 	return Error{"error", "token", "Discord lehnt den Bot-Token ab. Bitte neu kopieren."}

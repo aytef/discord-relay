@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,13 @@ func TestStartfehlerWerdenEingeordnet(t *testing.T) {
 	other := Failure(errors.New(strings.Repeat("ä", 900)))
 	if token.Code != "token" || network.Code != "network" || other.Code != "unknown" || len([]rune(other.Message)) != 300 {
 		t.Fatal(token, network, other.Code)
+	}
+}
+
+func TestClientAnlegenOhneNetzIstKeinTokenfehler(t *testing.T) {
+	offline := fmt.Errorf("error doing request in rest client: %w", &url.Error{Op: "Get", URL: "https://discord.com", Err: &net.OpError{Op: "dial", Err: errors.New("unreachable")}})
+	if ClientFailure(offline).Code != "network" || ClientFailure(errors.New("token must be base64 id")).Code != "token" {
+		t.Fatal(ClientFailure(offline))
 	}
 }
 

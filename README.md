@@ -119,6 +119,18 @@ mit dem passenden Namen).
 In `build/<Variante>/` liegt danach der Installer (Windows) bzw. App und DMG (macOS). Zusätzliche Angaben gehen an `cargo tauri build` weiter.
 Ein einfaches `cargo tauri build` baut wie bisher mit dem Bun-Bot.
 
+**Teile im Windows-Installer.** Auf der Seite „Komponenten“ wählst du **Companion-App** und **Discord-Bot**, mindestens eines davon. Updates und eine
+erneute Installation behalten die Wahl; abgewählte Teile werden entfernt. Unbeaufsichtigt: `/S`, dazu `/NOBOT` oder `/NOAPP`. Der Download ist immer gleich
+groß, nur die Installation unterscheidet sich.
+- **Nur App:** zum Betrieb mit einem Bot auf einem Server. „eigener bot“ zeigt dann, wie man ihn nachinstalliert.
+- **Nur Bot:** Startmenü → **„Discord Relay Bot“** (`start-bot.cmd`). Beim ersten Start entsteht eine `.env`, die im Editor aufgeht: `DISCORD_TOKEN` und
+  `DISCORD_OWNER_ID` eintragen, speichern, Editor schließen. Der Bot läuft, solange das Fenster offen ist (kein Autostart). Voreingestellt hört er nur auf
+  diesem Rechner (`ws://127.0.0.1:8790/relay`); für andere Geräte braucht es einen Reverse Proxy mit TLS. `.env` und Daten (`bot-data/`) liegen im
+  Installationsordner; die Deinstallation löscht sie nur mit dem Häkchen zum Löschen der App-Daten.
+
+Dafür benutzt der Installer eine angepasste Kopie von Tauris NSIS-Vorlage (`app/src-tauri/windows/installer.nsi`, Stand Tauri-CLI **2.12.6**, eigene Stellen
+mit „RELAY“ markiert). **Mit einer anderen Version der Tauri-CLI** die dortige Vorlage holen und diese Stellen übertragen.
+
 Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
 
 ### Eigener Bot in der App (ohne Server)
