@@ -12,7 +12,10 @@ vorerst für den Verwalter und Ausgewählte: keine privaten Adressen oder IDs fe
 | Windows x64 | 113 MB | gebaut, natives DAVE-Modul vollständig enthalten, **nicht ausgeführt** |
 | macOS arm64 | 88 MB | gebaut, natives DAVE-Modul vollständig enthalten, **nicht ausgeführt** |
 
-**Nicht belegt:** eine echte Sprachverbindung aus der kompilierten Datei (braucht einen Token; nie den des laufenden Bots nebenher verwenden).
+**Echte Sprachverbindung belegt:** Die Linux-Datei lief anstelle des normalen Bots in einem leeren Debian-Container (schreibgeschützt, `/tmp` mit `exec`,
+weil das native Modul dorthin entpackt wird). `/test` war in Discord hörbar, also stehen Sprachverbindung und DAVE-Verschlüsselung. „`davey: not found`“ im
+Abhängigkeitsbericht ist nur die fehlende Versionsanzeige. Für Windows und macOS gilt das noch nicht: dort wurde die Datei nicht ausgeführt.
+(Beim Ausprobieren nie denselben Token an zwei laufenden Bots verwenden.)
 
 ## Nötige Änderungen
 1. Testton: `opusscript` lädt seine WASM-Datei von der Festplatte und scheitert kompiliert. Lösung aus der Probe: die 150 Pakete vorab erzeugen und einbetten (49 KB).
