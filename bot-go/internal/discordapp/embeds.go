@@ -17,6 +17,9 @@ const (
 	green, yellow, red = 0x22c55e, 0xfacc15, 0xef4444
 )
 
+// Variant steht unter dem Status: welche Variante des Bots läuft, sieht man sonst nicht (siehe bot-bun).
+const Variant = "Bot: Go-Variante"
+
 // Kennungen der Knöpfe. Sie wirken auch an Nachrichten, die vor einem Neustart des Bots verschickt wurden.
 const (
 	ButtonPair    = "relay:pair"
@@ -150,7 +153,8 @@ func RelayPanel(s RelayState, now time.Time) Message {
 		rows = append(rows, discord.NewActionRow(discord.NewSecondaryButton("Benutzer verwalten", UsersOpen), follow))
 	}
 	return Message{Embeds: []discord.Embed{{Color: color, Title: "Relay-Status",
-		Description: fmt.Sprintf("%s\nStand: <t:%d:T>", summary, now.Unix()), Fields: fields}}, Components: rows}
+		Description: fmt.Sprintf("%s\nStand: <t:%d:T>", summary, now.Unix()), Fields: fields,
+		Footer: &discord.EmbedFooter{Text: Variant}}}, Components: rows}
 }
 
 // UnpairedMessage nach dem Entkoppeln.

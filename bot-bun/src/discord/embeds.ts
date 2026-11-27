@@ -41,6 +41,7 @@ export function relayPanel(s: RelayState, now: number) {
   const embed = new EmbedBuilder()
     .setColor(!s.paired ? RED : s.connected ? GREEN : YELLOW)
     .setTitle("Relay-Status")
+    .setFooter({ text: "Bot: Bun-Variante" }) // welche Variante läuft, sieht man sonst nicht (siehe bot-go)
     .setDescription(`${!s.paired ? "Keine App gekoppelt." : s.connected ? "Die App ist verbunden." : "Gekoppelt, aber die App ist gerade nicht verbunden."}\nStand: <t:${Math.floor(now / 1000)}:T>`)
     .addFields(
       field("Gekoppelt", yesNo(s.paired)), field("App verbunden", yesNo(s.connected)), field("Sendet", yesNo(s.sending)),

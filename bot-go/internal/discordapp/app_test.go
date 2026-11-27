@@ -316,3 +316,9 @@ func TestBestaetigungAlsFolgeantwortSonstDirektUndNieEinFehlerNachAussen(t *test
 		t.Fatal(sent, failed)
 	}
 }
+
+func TestPanelNenntDieVariante(t *testing.T) {
+	if footer := RelayPanel(state, time.Unix(0, 0)).Embeds[0].Footer; footer == nil || footer.Text != "Bot: Go-Variante" {
+		t.Fatal(footer)
+	}
+}

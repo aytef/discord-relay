@@ -36,3 +36,7 @@ test("Entkoppeln und Bestätigung als Embed", () => {
   expect(done.embeds[0]!.toJSON().title).toBe("App erfolgreich gekoppelt");
   expect(done.components[0]!.toJSON().components.map((c: any) => [c.custom_id, c.label])).toEqual([[BUTTON.show, "Relay-Status anzeigen"]]);
 });
+
+test("Panel nennt die Variante des Bots", () => {
+  expect(relayPanel(state, 0).embeds[0]!.toJSON().footer?.text).toBe("Bot: Bun-Variante");
+});
