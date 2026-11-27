@@ -144,7 +144,7 @@ solange die App läuft, und braucht weder Server noch Reverse Proxy.
    Nimm **nicht** den Token eines Bots, der schon anderswo läuft.
 2. In Discord den Entwicklermodus einschalten, Rechtsklick auf dich → **Benutzer-ID kopieren**.
 3. Beides in der App eingeben. Der Token liegt im Schlüsselspeicher des Systems.
-4. **Einstellungen → verbindung → Link kopieren**, im Browser öffnen und den Bot auf deinen Server einladen.
+4. **Einstellungen → verbindung → einladen** öffnet den Link im Browser (das Symbol daneben kopiert ihn); lade den Bot auf deinen Server ein. Dort kannst du den Bot auch anhalten („bot stoppen“) und wieder starten; „Start“ im Player und der nächste Programmstart starten ihn ebenfalls.
 
 Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Die Verwalter-Optionen unter `/relay` gibt es auch hier, andere Geräte erreichen den Bot aber nicht.
 

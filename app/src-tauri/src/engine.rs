@@ -7,7 +7,7 @@ use crate::settings::{Mode, Selection, Settings, SettingsFile};
 use crate::shared::Shared;
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
 use relay_core::protocol::{check_url, Status};
-use relay_core::sidecar::{check_owner_id, check_token, LocalEvent, Sidecar};
+use relay_core::sidecar::{check_owner_id, check_token, is_invite, LocalEvent, Sidecar};
 use relay_core::status_icon::Health;
 use relay_core::switch::Switch;
 use serde::Serialize;
@@ -380,6 +380,23 @@ impl Engine {
         self.disconnect();
         self.stop_local();
         self.start_local()
+    }
+
+    /// Den eigenen Bot anhalten; die Einrichtung bleibt. Er läuft wieder nach „bot starten“, „Start“ oder dem nächsten Programmstart.
+    pub fn halt_local(&mut self) {
+        if self.settings.mode == Mode::Local {
+            self.disconnect();
+            self.stop_local();
+        }
+    }
+
+    /// Der Einladungslink des laufenden eigenen Bots.
+    pub fn invite(&self) -> Result<String, String> {
+        if is_invite(&self.local.invite) {
+            Ok(self.local.invite.clone())
+        } else {
+            Err("Gerade gibt es keinen Einladungslink.".into())
+        }
     }
 
     fn start_local(&mut self) -> Result<(), String> {

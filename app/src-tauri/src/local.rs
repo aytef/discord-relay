@@ -45,6 +45,26 @@ fn program() -> Result<PathBuf, String> {
     Err(format!("Der mitgelieferte Bot fehlt: {}", path.display()))
 }
 
+/// Mit Bordmitteln und ohne Shell: die Adresse ist ein einzelnes Argument (geprüft mit `is_invite`).
+pub fn open_in_browser(url: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    let mut command = {
+        let mut c = Command::new("rundll32.exe");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("/usr/bin/open");
+    command
+        .arg(url)
+        .spawn()
+        .map(|mut child| {
+            // abholen, damit unter macOS kein toter Prozess stehen bleibt
+            std::thread::spawn(move || child.wait());
+        })
+        .map_err(|e| format!("Browser lässt sich nicht öffnen: {e}"))
+}
+
 pub fn spawn(owner_id: &str, data: PathBuf) -> Result<Sidecar, String> {
     let token = secret::load(TOKEN_KEY).ok_or("Kein Bot-Token gespeichert.")?;
     let mut command = Command::new(program()?);

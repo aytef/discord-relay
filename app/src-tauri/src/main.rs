@@ -72,6 +72,16 @@ mod ui {
         engine.lock().unwrap().restart_local()
     }
     #[tauri::command]
+    fn stop_local(engine: Shared) {
+        engine.lock().unwrap().halt_local()
+    }
+    /// Ohne Argument: die Oberfläche kann keine eigene Adresse öffnen lassen.
+    #[tauri::command]
+    fn open_invite(engine: Shared) -> Result<(), String> {
+        let url = engine.lock().unwrap().invite()?;
+        crate::local::open_in_browser(&url)
+    }
+    #[tauri::command]
     fn connect(engine: Shared) -> Result<(), String> {
         engine.lock().unwrap().connect()
     }
@@ -142,6 +152,8 @@ mod ui {
                 connect,
                 setup_local,
                 restart_local,
+                stop_local,
+                open_invite,
                 set_mode,
                 start,
                 stop,

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Pipette } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -86,22 +86,34 @@ function Confirm({ id, label, question, onConfirm }: { id: string; label: string
 
 const LOCAL_STATE = { stopped: "angehalten", starting: "startet …", running: "läuft", error: "fehler" };
 
-function LocalConnection({ bot, onRestart, onRemove }: { bot: LocalBot; onRestart: () => void; onRemove: () => void }) {
+function LocalConnection({ bot, onRestart, onStop, onInvite, onRemove }: { bot: LocalBot; onRestart: () => void; onStop: () => void; onInvite: () => void; onRemove: () => void }) {
   const [copied, setCopied] = useState(false);
+  // der Haken verschwindet von selbst wieder
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const on = bot.state === "starting" || bot.state === "running";
   return (
     <div className="space-y-3">
       <Group label="eigener bot" aside={<span id="local-state">{LOCAL_STATE[bot.state]}</span>}>
         <p id="local-bot" className="text-xs break-words text-muted-foreground select-text">
-          {bot.state === "running" ? `${bot.bot} · auf ${bot.servers} Server${bot.servers === 1 ? "" : "n"}` : bot.message || "Läuft nur, solange die App offen ist."}
+          {bot.state === "running" ? `${bot.bot} · auf ${bot.servers} Server${bot.servers === 1 ? "" : "n"}` : bot.message || (on ? "Läuft nur, solange die App offen ist." : "Der Bot läuft gerade nicht. Beim nächsten Programmstart startet er wieder.")}
         </p>
         {bot.invite && (
           <div className="flex gap-2">
-            <p id="invite" title="Im Browser öffnen, um den Bot auf einen Server einzuladen" className="min-w-0 flex-1 truncate rounded-sm border px-3 py-1.5 font-mono text-[11px] select-text">{bot.invite}</p>
-            <Button id="copy-invite" variant="outline" className="font-mono text-xs" onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? "kopiert" : "einladen: link kopieren"}</Button>
+            <p id="invite" className="min-w-0 flex-1 truncate rounded-sm border px-3 py-1.5 font-mono text-[11px] select-text">{bot.invite}</p>
+            <Button id="copy-invite" variant="outline" size="icon" aria-label={copied ? "Link kopiert" : "Einladungslink kopieren"} title={copied ? "Link kopiert" : "Einladungslink kopieren"}
+              onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button>
+            <Button id="open-invite" variant="outline" className="font-mono text-xs" title="Im Browser öffnen, um den Bot auf einen Server einzuladen" onClick={onInvite}><ExternalLink />einladen</Button>
           </div>
         )}
       </Group>
-      <Button id="restart" variant="outline" className="w-full font-mono text-xs" onClick={onRestart}>bot neu starten</Button>
+      <div className="flex gap-2">
+        <Button id="restart" variant="outline" className="flex-1 font-mono text-xs" onClick={onRestart}>{on ? "bot neu starten" : "bot starten"}</Button>
+        {on && <Button id="stop-bot" variant="outline" className="flex-1 font-mono text-xs" onClick={onStop}>bot stoppen</Button>}
+      </div>
       <Confirm id="unpair" label="eigenen bot entfernen" question="wirklich? der token wird gelöscht" onConfirm={onRemove} />
     </div>
   );
@@ -136,10 +148,10 @@ function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () =
   );
 }
 
-type Props = { localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onUnpair: () => void; onDone: () => void };
+type Props = { localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onStop: () => void; onInvite: () => void; onUnpair: () => void; onDone: () => void };
 
 /** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
-export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onUnpair, onDone }: Props) {
+export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onStop, onInvite, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -158,7 +170,7 @@ export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, lo
               <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? "Der eigene Bot ist noch nicht eingerichtet." : "Noch mit keinem Server gekoppelt."}</p>
               <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>jetzt einrichten</Button>
             </>
-          ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
+          ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onStop={onStop} onInvite={onInvite} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
         </div>
       </TabsContent>
     </Tabs>

@@ -37,6 +37,12 @@ pub fn parse(line: &str) -> Option<LocalEvent> {
     serde_json::from_str(line.trim_end().strip_prefix(PREFIX)?).ok()
 }
 
+/// Nur Discords Einladungsseite wird im Browser geöffnet, egal was der Bot meldet.
+pub fn is_invite(url: &str) -> bool {
+    url.starts_with("https://discord.com/oauth2/authorize?")
+        && url.bytes().all(|b| b.is_ascii_graphic())
+}
+
 pub fn check_owner_id(raw: &str) -> Result<String, String> {
     let id = raw.trim();
     if (15..=22).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) {
@@ -161,6 +167,22 @@ mod tests {
                 LocalEvent::Servers { servers: 3 }
             ]
         );
+    }
+
+    #[test]
+    fn nur_discords_einladungsseite_wird_geoeffnet() {
+        assert!(is_invite(
+            "https://discord.com/oauth2/authorize?client_id=1&scope=bot%20applications.commands"
+        ));
+        for bad in [
+            "",
+            "https://discord.com.example.org/oauth2/authorize?x",
+            "http://discord.com/oauth2/authorize?x",
+            "file:///etc/passwd",
+            "https://discord.com/oauth2/authorize?a b",
+        ] {
+            assert!(!is_invite(bad), "{bad}");
+        }
     }
 
     #[test]
