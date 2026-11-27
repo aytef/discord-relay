@@ -24,9 +24,8 @@ Ohne Docker: `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o dist/relay-bo
 **Nie die Debug-Stufe einschalten:** disgo schriebe dann jede Nachricht samt Bot-Token ins Log, dave-go Anfangsstücke geheimer Schlüssel. Beim Ändern am
 Logging beachten (`internal/voice/davelog.go`).
 
-**Als Beiprogramm der App:** `go run ./tools/sidecar` (jedes Ziel von jedem Rechner, über `TAURI_ENV_TARGET_TRIPLE`). Die App baut weiterhin die
-Bun-Variante; zum Umstellen in `app/src-tauri/tauri.conf.json` in beiden `before…Command` den Aufruf `bun tools/sidecar.ts` (samt `cd ../../bot-bun`) durch
-`cd ../../bot-go && go run ./tools/sidecar` ersetzen.
+**Als Beiprogramm der App:** `bun tools/build-app-go.ts` im Projektordner baut die App mit diesem Bot (Ergebnis in `build/go/`). Einzeln geht
+`go run ./tools/sidecar` (jedes Ziel von jedem Rechner, über `TAURI_ENV_TARGET_TRIPLE`); ein einfaches `cargo tauri build` nimmt weiter die Bun-Variante.
 
 ## Größe
 | | Go | Bun |

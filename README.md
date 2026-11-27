@@ -111,6 +111,14 @@ vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil
 (`app/src-tauri/binaries/`; `bun tools/sidecar.ts` in `bot-bun/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
 mit dem passenden Namen).
 
+**Mit Build-Skript** (vom Projektordner aus, Windows und macOS), wahlweise mit dem einen oder dem anderen Bot als Beiprogramm:
+
+    bun tools/build-app-bun.ts     # App mit Bun-Bot (erprobt)   → build/bun/
+    bun tools/build-app-go.ts      # App mit Go-Bot (kleiner)    → build/go/     (braucht zusätzlich Go ab 1.26)
+
+In `build/<Variante>/` liegt danach der Installer (Windows) bzw. App und DMG (macOS). Zusätzliche Angaben gehen an `cargo tauri build` weiter.
+Ein einfaches `cargo tauri build` baut wie bisher mit dem Bun-Bot.
+
 Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
 
 ### Eigener Bot in der App (ohne Server)
