@@ -116,7 +116,10 @@ mit dem passenden Namen).
     bun tools/build-app-bun.ts     # App mit Bun-Bot (erprobt)   → build/bun/
     bun tools/build-app-go.ts      # App mit Go-Bot (kleiner)    → build/go/     (braucht zusätzlich Go ab 1.26)
 
-In `build/<Variante>/` liegt danach der Installer (Windows) bzw. App und DMG (macOS). Zusätzliche Angaben gehen an `cargo tauri build` weiter.
+In `build/<Variante>/` liegen danach der Installer (Windows) bzw. App und DMG (macOS) **und die beiden Programme einzeln**: `relay-companion` und
+`relay-bot` (unter Windows mit `.exe`). Liegen beide im selben Ordner, findet die App ihren Bot auch ohne Installation. Einzeln fehlt, was der Installer
+erledigt: Unter Windows muss WebView2 vorhanden sein (bei Windows 11 dabei), der Bot allein braucht eine `.env` und die Angaben `ENV_FILE` und `DATA_DIR`
+(siehe `start-bot.cmd` des Installers: er schreibt genau diese). Unter macOS ist für die Freigabe zur Tonaufnahme die `.app` der richtige Weg. Zusätzliche Angaben gehen an `cargo tauri build` weiter.
 Ein einfaches `cargo tauri build` baut wie bisher mit dem Bun-Bot.
 
 **Teile im Windows-Installer.** Auf der Seite „Komponenten“ wählst du **Companion-App** und **Discord-Bot**, mindestens eines davon. Updates und eine

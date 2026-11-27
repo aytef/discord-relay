@@ -1,6 +1,7 @@
-// Gemeinsamer Ablauf der Build-Skripte: Companion-App samt Bot-Beiprogramm bauen und das Ergebnis nach build/<Variante>/ legen.
+// Gemeinsamer Ablauf der Build-Skripte: Companion-App samt Bot-Beiprogramm bauen und das Ergebnis nach build/<Variante>/ legen:
+// Installationspaket(e) und die beiden Programme einzeln.
 // Läuft unter Windows und macOS. Gebaut wird immer nur für das System, auf dem das Skript läuft (oder --target).
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -57,7 +58,8 @@ export function buildApp(variant: Variant, args: string[] = process.argv.slice(2
   const triple = option(args, "--target");
   const target = join(process.env.CARGO_TARGET_DIR || join(app, "target"), ...(triple ? [triple] : []), "release");
   const bundle = join(target, "bundle");
-  const sidecarName = process.platform === "win32" ? "relay-bot.exe" : "relay-bot";
+  const suffix = process.platform === "win32" ? ".exe" : "";
+  const sidecarName = `relay-bot${suffix}`;
   // Reste eines früheren Baus (auch der anderen Variante) dürfen nicht im Ergebnis landen
   rmSync(bundle, { recursive: true, force: true });
   rmSync(join(target, sidecarName), { force: true });
@@ -96,6 +98,13 @@ export function buildApp(variant: Variant, args: string[] = process.argv.slice(2
     }
   }
   if (!results.length) fail(`In ${relative(root, bundle)} liegt kein Paket.`);
+  // dazu beide Programme einzeln. Nebeneinander in einem Ordner findet die App ihren Bot, auch ohne Installation
+  for (const name of [`relay-companion${suffix}`, sidecarName]) {
+    const from = join(target, name);
+    if (!existsSync(from)) fail(`${relative(root, from)} fehlt.`);
+    copyFileSync(from, join(out, name)); // behält unter macOS das Recht zum Ausführen
+    results.push(name);
+  }
 
   console.log(`\n== Fertig: build/${variant.id}/`);
   for (const name of results) console.log(`  ${name}  (${(size(join(out, name)) / 1e6).toFixed(1)} MB)`);
