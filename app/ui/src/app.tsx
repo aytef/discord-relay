@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
+import { OrbView } from "@/components/orb-view";
 import { Player } from "@/components/player";
 import { Pairing } from "@/components/pairing";
 import { Settings } from "@/components/settings";
 import { StatusBar } from "@/components/status-bar";
 import { TitleBar } from "@/components/title-bar";
+import type { PlaybackProps } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { useMessageToast } from "@/lib/messages";
-import { invoke, useRelay, type AudioApp } from "@/lib/relay";
+import { invoke, useRelay, type AudioApp, type Snapshot } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
+import { useView } from "@/lib/view";
 
 export function App() {
   useApplyTheme();
@@ -16,6 +19,7 @@ export function App() {
   const [apps, setApps] = useState<AudioApp[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const paired = state?.paired ?? false;
+  const { view, setView } = useView();
 
   const loadApps = useCallback(() => { invoke<AudioApp[]>("list_apps").then(setApps, (e) => setError(String(e))); }, [setError]);
   useEffect(() => { if (paired) loadApps(); }, [paired, loadApps]);
@@ -24,9 +28,18 @@ export function App() {
   // „Programm läuft gerade nicht“ ist kein Fehler (Wortlaut aus capture.rs)
   useMessageToast("capture", state?.captureNote, state?.captureNote.startsWith("Das gewählte Programm läuft gerade nicht") ? "warning" : "error");
   useMessageToast("mute", state?.muteNote);
+  // beide Ansichten bedienen dasselbe
+  const playback = (current: Snapshot): PlaybackProps => ({
+    state: current, apps, onReload: loadApps,
+    onSelect: (selection) => void call("set_selection", { selection }),
+    onToggle: () => void call(current.streaming ? "stop" : "start"),
+    onMute: (on) => void call("set_mute_local", { on }),
+    onAudio: (volume, bitrate) => call("set_audio", { volume, bitrate }),
+  });
   return (
     <div className="flex h-full flex-col">
-      <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} />
+      <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)}
+        orb={paired ? { on: view === "orb" && !settingsOpen, toggle: () => { setView(settingsOpen || view !== "orb" ? "orb" : "player"); setSettingsOpen(false); } } : undefined} />
       <div className="content min-h-0 flex-1 overflow-y-auto">
         {settingsOpen ? (
           <div className="page-enter">
@@ -37,11 +50,13 @@ export function App() {
         ) : state && !paired ? (
           <div className="page-enter"><Pairing mode={state.settings.mode} onMode={(mode) => void call("set_mode", { mode })} serverUrl={state.settings.serverUrl} ownerId={state.settings.localOwnerId} localAvailable={state.localAvailable}
               onPair={(url, code) => call("pair", { url, code })} onSetup={(ownerId, token) => call("setup_local", { ownerId, token })} /></div>
+        ) : state && view === "orb" ? (
+          <main className="page-enter h-full">
+            <OrbView {...playback(state)} onLeave={() => void call("leave")} />
+          </main>
         ) : state && (
           <main className="page-enter p-3">
-            <Player state={state} apps={apps} onReload={loadApps} onSelect={(selection) => void call("set_selection", { selection })}
-              onToggle={() => void call(state.streaming ? "stop" : "start")} onMute={(on) => void call("set_mute_local", { on })}
-              onAudio={(volume, bitrate) => call("set_audio", { volume, bitrate })} />
+            <Player {...playback(state)} />
             <Button id="leave" variant="outline" className="mt-2 w-full font-mono text-xs" disabled={!state.link.bot.channel} onClick={() => void call("leave")}>kanal verlassen</Button>
           </main>
         )}

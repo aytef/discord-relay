@@ -6,6 +6,7 @@ import { NO_LOCAL_BOT } from "@/components/pairing";
 import type { LocalBot, Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
+import { VIEWS, useView } from "@/lib/view";
 import { cn } from "@/lib/utils";
 
 const swatch = "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border outline-offset-2";
@@ -24,17 +25,29 @@ function Group({ label, aside, children }: { label: string; aside?: ReactNode; c
 function Appearance() {
   const { theme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
+  const { view, setView } = useView();
   const own = accent !== null && !PRESETS.some((p) => p.hex === accent);
   return (
     <div className="space-y-5">
+      {/* beide nebeneinander, damit alles in das feste Fenster passt */}
+      <div className="flex gap-4">
+      <Group label="ansicht">
+        <div role="radiogroup" aria-label="Ansicht" className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
+          {VIEWS.map((v) => (
+            <button key={v.id} type="button" role="radio" aria-checked={view === v.id} onClick={() => setView(v.id)}
+              className={cn("cursor-pointer px-3 py-1.5", view === v.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{v.label}</button>
+          ))}
+        </div>
+      </Group>
       <Group label="theme">
         <div role="radiogroup" aria-label="Theme" title="„system“ folgt der Einstellung deines Betriebssystems." className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
           {THEMES.map((t) => (
             <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
-              className={cn("cursor-pointer px-4 py-1.5", theme === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t.label}</button>
+              className={cn("cursor-pointer px-3 py-1.5", theme === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t.label}</button>
           ))}
         </div>
       </Group>
+      </div>
       <Group label="akzentfarbe" aside={accent === null ? "lila (standard)" : PRESETS.find((p) => p.hex === accent)?.name ?? accent}>
         <div role="radiogroup" aria-label="Akzentfarbe" className="flex flex-wrap items-center gap-3">
           {PRESETS.map((p) => {

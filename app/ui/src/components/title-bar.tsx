@@ -1,4 +1,4 @@
-import { Minus, Settings2, X } from "lucide-react";
+import { Minus, Orbit, Settings2, X } from "lucide-react";
 import { invoke } from "@/lib/relay";
 import { IS_MAC } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,11 @@ const drag = { "data-tauri-drag-region": true };
  * Eigene Titelleiste. Windows: das Fenster hat keinen Rahmen, die Knöpfe zum Minimieren und Schließen sind unsere.
  * macOS: die drei Ampel-Knöpfe des Systems liegen links über der Leiste, deshalb dort Platz und keine eigenen.
  */
-export function TitleBar({ settingsOpen, onSettings }: { settingsOpen: boolean; onSettings: () => void }) {
+type Props = { settingsOpen: boolean; onSettings: () => void;
+  /** Umschalter zwischen Player und Orb; fehlt, solange es nichts abzuspielen gibt. */
+  orb?: { on: boolean; toggle: () => void } };
+
+export function TitleBar({ settingsOpen, onSettings, orb }: Props) {
   return (
     <header {...drag} className={cn("flex h-10 shrink-0 items-center gap-3 border-b", IS_MAC ? "pl-[78px]" : "pl-4")}>
       <h1 {...drag} className="flex flex-1 items-center gap-2 self-stretch font-mono text-sm font-semibold">
@@ -19,6 +23,7 @@ export function TitleBar({ settingsOpen, onSettings }: { settingsOpen: boolean; 
         relay
       </h1>
       <div className="flex self-stretch">
+        {orb && <button type="button" id="view" className={cn(control, orb.on && "text-primary")} aria-pressed={orb.on} aria-label="Orb-Ansicht" title={orb.on ? "Zur Player-Ansicht" : "Zur Orb-Ansicht"} onClick={orb.toggle}><Orbit className="size-3.5" /></button>}
         <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label="Einstellungen" title="Einstellungen" onClick={onSettings}><Settings2 className="size-3.5" /></button>
         {!IS_MAC && <>
           <button type="button" id="minimize" className={control} aria-label="Minimieren" title="Minimieren" onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button>

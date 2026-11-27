@@ -162,6 +162,8 @@ Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Die Verwalter-Opti
 4. Das Fenster hat eine feste Größe und eigene Knöpfe zum Minimieren und Schließen. **Schließen legt die App in den Infobereich**, sie sendet weiter. Dort:
    Linksklick zeigt das Fenster, Rechtsklick das Menü (Fenster anzeigen, Start/Stopp, Kanal verlassen, **Beenden**). Ein zweiter Start holt nur das Fenster hervor.
    Ein Klick auf den Verbindungsstatus unten links zeigt Puffer, Aussetzer und verworfene Pakete.
+   **Zwei Ansichten:** Das Orbit-Symbol in der Titelleiste (oder Einstellungen → darstellung → ansicht) wechselt zwischen **Player** und **Orb**. In der
+   Orb-Ansicht ist der Orb der Start-/Stopp-Knopf; Ring und Bewegung folgen dem gemessenen Pegel, daneben stehen Pegel, Puffer, Verluste und Bitrate.
    Über das Reglersymbol in der Titelleiste erreichst du die Einstellungen: **darstellung** (Hell/Dunkel, Akzentfarbe) und **verbindung** (Server, Entkoppeln).
    Der Punkt am Symbol zeigt den Stand: **grün** verbunden und im Sprachkanal, **gelb** verbunden ohne Sprachkanal, **rot** keine Verbindung.
 4. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
