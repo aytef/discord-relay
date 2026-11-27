@@ -72,6 +72,8 @@ impl Engine {
             selection: Arc::new(Mutex::new(settings.selection.clone())),
             volume: Arc::new(AtomicU32::new(settings.volume.to_bits())),
             bitrate: Arc::new(AtomicU32::new(settings.bitrate)),
+            #[cfg(target_os = "macos")]
+            silence: Arc::new(AtomicBool::new(false)),
             boost: Arc::new(AtomicU32::new(0)),
             level: Arc::new(AtomicU32::new(0)),
             note: Arc::new(Mutex::new(String::new())),
@@ -108,6 +110,8 @@ impl Engine {
                     current: Box::new(current),
                     note: mute_note.clone(),
                     boost: capture.boost.clone(),
+                    #[cfg(target_os = "macos")]
+                    silence: capture.silence.clone(),
                 },
             )
         };

@@ -6,6 +6,7 @@ description = "Sendet den Ton gewählter Programme an den eigenen Discord-Bot"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+cc = "1"
 
 [dependencies]
 relay-core = { path = "../core" }

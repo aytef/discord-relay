@@ -29,8 +29,20 @@ Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
 - **Probe auf macOS 26.6.2 (M2 Max), Musik-App:** kompiliert, Aufnahme in 48 kHz Stereo; im Stumm-Lauf praktisch gleicher Pegel wie hörbar. Vom Benutzer als „scheint zu klappen“ bestätigt.
   Noch nicht berichtet: Safari, Chromium-Browser, Verhalten nach einem Absturz.
 - Safari spielt als `com.apple.WebKit.GPU`; diese Kennung nutzen auch andere Programme.
-- **Oberfläche und App-Hülle** bauen für macOS (Ampel-Knöpfe, Menüleiste, Schlüsselbund; noch auf keinem Mac gebaut). Aufnahme und „hier stumm“ sind Platzhalter
-  (`src-tauri/src/macos/`).
+- **Oberfläche und App-Hülle** laufen als Build auf dem Mac (vom Benutzer bestätigt).
+- **Aufnahme und „hier stumm“ eingebaut, auf dem Mac noch ungetestet:** `src-tauri/native/macos_tap.m` (Core Audio), `src-tauri/src/macos/` (Ablauf),
+  `core/src/procs.rs` (Programme gruppieren) und `core/src/resample.rs` (auf 48 kHz umrechnen).
+- Zuordnung der Hilfsprozesse (Safari, Chrome) über `responsibility_get_pid_responsible_for_pid`. Das ist **keine öffentliche Schnittstelle** von Apple:
+  fehlt sie einmal, erscheint jeder Hilfsprozess einzeln.
+- Freigabe: Text in `src-tauri/Info.plist`. Beim Entwickeln mit `cargo tauri dev` ordnet macOS die Anfrage womöglich dem Terminal zu; maßgeblich ist der
+  Test mit der gebauten App (`cargo tauri build`).
+
+### Auf dem Mac zu prüfen
+1. Programmliste: Musik, Safari und Helium erscheinen unter ihrem Namen (nicht als Hilfsprozess).
+2. Start: Ton im Kanal sauber und in richtiger Geschwindigkeit; fragt macOS nach der Freigabe?
+3. „hier stumm“ während der Wiedergabe: Mac still, Kanal weiter hörbar; nach Stopp, Beenden und `pkill -9 relay-companion` ist der Ton wieder da.
+4. „alles außer Discord“: Musik ja, Stimmen aus Discord nein.
+5. Während der Wiedergabe auf Kopfhörer wechseln (auch mit 44,1 kHz): Ton läuft nach kurzer Lücke weiter.
 
 ## Auf dem Mac bauen
 Nötig: Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs), [Bun](https://bun.sh), CMake (`brew install cmake`, für den Opus-Codec).
