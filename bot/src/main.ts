@@ -6,6 +6,7 @@ import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from 
 import { loadConfig } from "./config.ts";
 import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "./embeds.ts";
 import { createManagement } from "./manage.ts";
+import { emit, failure, watchParent } from "./local.ts";
 import { createPairingNotice } from "./notice.ts";
 import { CODE_TTL_MS, Pairing } from "./pairing.ts";
 import { createPresence } from "./presence.ts";
@@ -14,7 +15,12 @@ import { Settings } from "./settings.ts";
 import { testTone } from "./tone.ts";
 import { createVoice } from "./voice.ts";
 
-const config = loadConfig();
+let config: ReturnType<typeof loadConfig>;
+try { config = loadConfig(); }
+catch (e) {
+  if (process.env.RELAY_LOCAL === "1") emit({ event: "error", code: "config", message: (e as Error).message });
+  throw e;
+}
 const access = new Access(config.dataDir, config.ownerId);
 const pairing = new Pairing(config.dataDir, config.ownerId);
 const settings = new Settings(config.dataDir);
@@ -32,7 +38,8 @@ const arbiter = createArbiter({ voice: createVoice(console.log, undefined, () =>
 const relay = createRelay({
   pairing, sink: arbiter, host: config.host, port: config.port,
   allowed: (id) => access.has(id),
-  onPaired: (id) => void noticeFor(id).send(),
+  // lokal koppelt sich die App bei jedem Start selbst: dafür keine Nachricht an den Benutzer
+  onPaired: (id) => { if (!config.local) void noticeFor(id).send(); },
 });
 
 const notices = new Map<string, ReturnType<typeof createPairingNotice<ReturnType<typeof privately>>>>();
@@ -105,6 +112,8 @@ client.on(Events.Error, (e) => console.error(`Discord: ${e.message}`));
 
 const NOT_ALLOWED = "Du darfst diesen Bot nicht benutzen.";
 const DM_NEEDED = "Das geht nur in der Direktnachricht an mich.";
+// ein Code oder Entkoppeln von hier würde die App abhängen, die den Bot gestartet hat; andere Geräte erreichen ihn nicht
+const LOCAL_PAIRING = "Dieser Bot läuft lokal in der Companion-App. Sie koppelt sich selbst.";
 const refuse = (i: ButtonInteraction, content: string) => i.reply({ content, flags: MessageFlags.Ephemeral });
 
 /** Die Knöpfe unter /relay und in der Kopplungsbestätigung. Berechtigung wird bei JEDEM Klick geprüft: Nachrichten bleiben stehen. */
@@ -112,6 +121,7 @@ async function onButton(i: ButtonInteraction) {
   const userId = i.user.id;
   if (!access.has(userId)) return void (await refuse(i, NOT_ALLOWED));
   if (i.inGuild()) return void (await refuse(i, DM_NEEDED));
+  if (config.local && (i.customId === BUTTON.pair || i.customId === BUTTON.unpair)) return void (await refuse(i, LOCAL_PAIRING));
   if (i.customId === BUTTON.pair) { noticeFor(userId).remember(i); await i.reply(newPairing(userId)); }
   // als eigene Nachricht, damit die Bestätigung stehen bleibt
   else if (i.customId === BUTTON.show) await i.reply({ ...panel(userId), flags: MessageFlags.Ephemeral });
@@ -131,6 +141,7 @@ async function onCommand(i: ChatInputCommandInteraction) {
   if (!access.has(userId)) return void (await reply(NOT_ALLOWED));
   // zusätzlich zur Beschränkung beim Eintragen: Discord zeigt alte Befehle noch eine Weile an
   if (DM_ONLY.has(name) && i.inGuild()) return void (await reply(DM_NEEDED));
+  if (config.local && (name === "pair" || name === "unpair")) return void (await reply(LOCAL_PAIRING));
   try {
     if (name === "relay") return void (await i.reply({ ...panel(userId), flags: MessageFlags.Ephemeral }));
     if (name === "pair") { noticeFor(userId).remember(i); return void (await i.reply(newPairing(userId))); }
@@ -166,10 +177,23 @@ client.on(Events.InteractionCreate, async (i) => {
   else if (i.isChatInputCommand()) await onCommand(i).catch(failed(`Befehl ${i.commandName}`));
 });
 
-console.log(`Relay hört auf ${config.host}:${relay.port} (WebSocket unter /relay)`);
-console.log(generateDependencyReport());
-await client.login(config.token);
-
-const bye = async () => { relay.close(); arbiter.leave(config.ownerId); await client.destroy(); process.exit(0); };
+const bye = async () => { relay.close(); await arbiter.leave(config.ownerId); await client.destroy(); process.exit(0); };
 process.on("SIGINT", bye);
 process.on("SIGTERM", bye);
+if (config.local) {
+  // endet die App, endet der Bot; hängt das Aufräumen, spätestens nach drei Sekunden
+  watchParent(process.stdin, () => { setTimeout(() => process.exit(0), 3000).unref(); void bye(); });
+  client.once(Events.ClientReady, (c) => emit({ event: "ready", port: relay.port, code: pairing.createCode(config.ownerId), bot: c.user.tag, invite: invite(c.application.id), servers: c.guilds.cache.size }));
+  const servers = () => { if (client.isReady()) emit({ event: "servers", servers: client.guilds.cache.size }); };
+  client.on(Events.GuildCreate, servers);
+  client.on(Events.GuildDelete, servers);
+}
+
+console.log(`Relay hört auf ${config.host}:${relay.port} (WebSocket unter /relay)`);
+console.log(generateDependencyReport());
+try { await client.login(config.token); }
+catch (e) {
+  if (!config.local) throw e;
+  emit(failure(e));
+  process.exit(1);
+}

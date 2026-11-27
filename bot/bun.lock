@@ -7,10 +7,10 @@
       "dependencies": {
         "@discordjs/voice": "0.19.2",
         "discord.js": "14.28.1",
-        "opusscript": "^0.1.1",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
+        "opusscript": "^0.1.1",
         "typescript": "^7.0.2",
       },
     },

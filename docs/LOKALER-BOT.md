@@ -17,13 +17,27 @@ weil das native Modul dorthin entpackt wird). `/test` war in Discord hörbar, al
 Abhängigkeitsbericht ist nur die fehlende Versionsanzeige. Für Windows und macOS gilt das noch nicht: dort wurde die Datei nicht ausgeführt.
 (Beim Ausprobieren nie denselben Token an zwei laufenden Bots verwenden.)
 
-## Nötige Änderungen
-1. Testton: `opusscript` lädt seine WASM-Datei von der Festplatte und scheitert kompiliert. Lösung aus der Probe: die 150 Pakete vorab erzeugen und einbetten (49 KB).
-2. `--external ffmpeg-static` (optionale, ungenutzte Abhängigkeit).
-3. `DATA_DIR` gibt die App vor: die Voreinstellung zeigt kompiliert in das schreibgeschützte Innere der Datei.
-4. Als Beiprogramm: beendet sich, wenn die App weg ist (auch nach Absturz); freier Port statt fest 8790, an die App gemeldet; nur 127.0.0.1.
-5. App: Auswahl „lokal / Server-Adresse“, Eingabe von Token und eigener Benutzer-ID, Token im Schlüsselspeicher (nur als Umgebungsvariable weitergeben),
-   Kopplung automatisch, Einrichtungsanleitung für die eigene Discord-Anwendung.
+## Stand der Änderungen
+**Bot, erledigt:** eingebetteter Testton (`bot/tools/make-tone.ts` erzeugt ihn, `opusscript` ist nur noch Entwicklungsabhängigkeit), lokaler Modus,
+`bun run compile` (baut `bot/dist/relay-bot` für den Rechner, auf dem es läuft). Unter Linux kompiliert geprüft: Fehlermeldungen; Ende des Beiprozesses nach
+`kill -9` der Eltern (mit Gegenprobe). Die Bereit-Meldung nach erfolgreicher Anmeldung ist **noch nicht mit echtem Token** geprüft.
+
+### Schnittstelle zur App
+Start mit `RELAY_LOCAL=1`, `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DATA_DIR`. Eine `.env` wird nicht gelesen; `HOST`, `PORT`, `PUBLIC_URL` werden ignoriert
+(immer `127.0.0.1`, freier Port). Die App **hält die Standardeingabe als Leitung offen**; endet sie, beendet sich der Bot. Meldungen sind Zeilen
+`@relay {JSON}` auf der Standardausgabe (alle anderen Zeilen sind gewöhnliches Log):
+
+| `event` | Felder | Bedeutung |
+|---|---|---|
+| `ready` | `port`, `code`, `bot`, `invite`, `servers` | mit `ws://127.0.0.1:<port>/relay` und dem Einmalcode koppeln (bei jedem Start neu) |
+| `servers` | `servers` | Bot wurde einem Server hinzugefügt oder entfernt |
+| `error` | `code` (`config`, `token`, `network`, `unknown`), `message` | Start gescheitert, der Prozess endet |
+
+`/pair`, `/unpair` und die zugehörigen Knöpfe sind lokal gesperrt.
+
+**App, offen:** Auswahl „lokal / Server-Adresse“, Eingabe von Token und eigener Benutzer-ID, Token im Schlüsselspeicher (nur als Umgebungsvariable
+weitergeben), Beiprogramm je Plattform bauen und einbinden, automatisch koppeln (Kopplung nicht dauerhaft an den wechselnden Port binden),
+Einrichtungsanleitung für die eigene Discord-Anwendung.
 
 ## Vor einer Veröffentlichung
 Signierung und Apple-Notarisierung (auch des Beiprogramms), Lizenz und Drittlizenzen, Updates.
