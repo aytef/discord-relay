@@ -81,6 +81,15 @@ mod ui {
         let url = engine.lock().unwrap().invite()?;
         crate::local::open_in_browser(&url)
     }
+    /// Nur die in der Cargo.toml eingetragene Adresse.
+    #[tauri::command]
+    fn open_repository() -> Result<(), String> {
+        let url = env!("CARGO_PKG_REPOSITORY");
+        if !url.starts_with("https://") {
+            return Err("Es ist noch kein öffentliches Repository eingetragen.".into());
+        }
+        crate::local::open_in_browser(url)
+    }
     #[tauri::command]
     fn connect(engine: Shared) -> Result<(), String> {
         engine.lock().unwrap().connect()
@@ -154,6 +163,7 @@ mod ui {
                 restart_local,
                 stop_local,
                 open_invite,
+                open_repository,
                 set_mode,
                 start,
                 stop,

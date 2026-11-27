@@ -43,7 +43,7 @@ export function App() {
       <div className="content min-h-0 flex-1 overflow-y-auto">
         {settingsOpen ? (
           <div className="page-enter">
-            <Settings localAvailable={state?.localAvailable ?? true} paired={paired} mode={state?.settings.mode ?? "remote"} onSwitch={(mode) => void call("set_mode", { mode })} serverUrl={state?.settings.serverUrl ?? ""} onDone={() => setSettingsOpen(false)}
+            <Settings about={state?.about} onRepository={() => void call("open_repository")} localAvailable={state?.localAvailable ?? true} paired={paired} mode={state?.settings.mode ?? "remote"} onSwitch={(mode) => void call("set_mode", { mode })} serverUrl={state?.settings.serverUrl ?? ""} onDone={() => setSettingsOpen(false)}
               localBot={state?.settings.mode === "local" ? state.local : null} onRestart={() => void call("restart_local")} onStop={() => void call("stop_local")} onInvite={() => void call("open_invite")}
               onUnpair={() => void call("unpair").then((ok) => ok && setSettingsOpen(false))} />
           </div>

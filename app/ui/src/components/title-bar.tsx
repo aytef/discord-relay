@@ -7,6 +7,10 @@ const control = "flex w-11 cursor-pointer items-center justify-center text-muted
 // zieht das Fenster nur, wenn genau das Element mit dem Attribut angeklickt wird
 const drag = { "data-tauri-drag-region": true };
 
+export function Logo({ className }: { className?: string }) {
+  return <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("pointer-events-none shrink-0 fill-current", className)}><rect x="2" y="5" width="2.4" height="6" rx="1.2" /><rect x="6.8" y="2" width="2.4" height="12" rx="1.2" /><rect x="11.6" y="4" width="2.4" height="8" rx="1.2" /></svg>;
+}
+
 /**
  * Eigene Titelleiste. Windows: das Fenster hat keinen Rahmen, die Knöpfe zum Minimieren und Schließen sind unsere.
  * macOS: die drei Ampel-Knöpfe des Systems liegen links über der Leiste, deshalb dort Platz und keine eigenen.
@@ -19,7 +23,7 @@ export function TitleBar({ settingsOpen, onSettings, orb }: Props) {
   return (
     <header {...drag} className={cn("flex h-10 shrink-0 items-center gap-3 border-b", IS_MAC ? "pl-[78px]" : "pl-4")}>
       <h1 {...drag} className="flex flex-1 items-center gap-2 self-stretch font-mono text-sm font-semibold">
-        <svg viewBox="0 0 16 16" aria-hidden="true" className="pointer-events-none size-4 fill-primary"><rect x="2" y="5" width="2.4" height="6" rx="1.2" /><rect x="6.8" y="2" width="2.4" height="12" rx="1.2" /><rect x="11.6" y="4" width="2.4" height="8" rx="1.2" /></svg>
+        <Logo className="size-4 text-primary" />
         relay
       </h1>
       <div className="flex self-stretch">

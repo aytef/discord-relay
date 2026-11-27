@@ -11,7 +11,9 @@ export type AudioApp = { name: string; pid: number; playing: boolean };
 /** Der mitgelieferte Bot. */
 export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; message: string; bot: string; invite: string; servers: number };
 export type Mode = "remote" | "local";
+export type About = { version: string; repository: string };
 export type Snapshot = {
+  about: About;
   local: LocalBot;
   localAvailable: boolean;
   settings: { mode: Mode; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };

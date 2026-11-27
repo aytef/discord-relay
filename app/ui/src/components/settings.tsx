@@ -1,9 +1,10 @@
 import { ArrowLeft, Check, Copy, ExternalLink, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { About } from "@/components/about";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NO_LOCAL_BOT } from "@/components/pairing";
-import type { LocalBot, Mode } from "@/lib/relay";
+import type { About as AboutInfo, LocalBot, Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { VIEWS, useView } from "@/lib/view";
@@ -148,10 +149,10 @@ function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () =
   );
 }
 
-type Props = { localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onStop: () => void; onInvite: () => void; onUnpair: () => void; onDone: () => void };
+type Props = { about?: AboutInfo; onRepository: () => void; localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onStop: () => void; onInvite: () => void; onUnpair: () => void; onDone: () => void };
 
 /** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
-export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onStop, onInvite, onUnpair, onDone }: Props) {
+export function Settings({ about, onRepository, localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onStop, onInvite, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -159,9 +160,11 @@ export function Settings({ localAvailable, paired, mode, onSwitch, serverUrl, lo
         <TabsList className="flex-1">
           <TabsTrigger value="appearance" className="font-mono text-xs">darstellung</TabsTrigger>
           <TabsTrigger value="connection" className="font-mono text-xs">verbindung</TabsTrigger>
+          <TabsTrigger value="info" className="font-mono text-xs">info</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="appearance" className="px-4 py-3"><Appearance /></TabsContent>
+      <TabsContent value="info" className="px-4 py-3"><About about={about} onRepository={onRepository} /></TabsContent>
       <TabsContent value="connection" className="px-4 py-3">
         <div className="space-y-3">
           <ModeSwitch mode={mode} onSwitch={onSwitch} />

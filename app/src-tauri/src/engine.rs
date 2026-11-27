@@ -50,9 +50,17 @@ pub struct Engine {
     local_available: bool,
 }
 
+/// Für den Info-Reiter; beides kommt aus der Cargo.toml der App.
+#[derive(Serialize)]
+pub struct About {
+    version: &'static str,
+    repository: &'static str,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    about: About,
     settings: Settings,
     paired: bool,
     link: Link,
@@ -155,6 +163,10 @@ impl Engine {
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
+            about: About {
+                version: env!("CARGO_PKG_VERSION"),
+                repository: env!("CARGO_PKG_REPOSITORY"),
+            },
             settings: self.settings.clone(),
             paired: self.paired.load(Ordering::Relaxed),
             link: self.link.lock().unwrap().clone(),

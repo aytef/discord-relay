@@ -3,6 +3,8 @@ name = "relay-companion"
 version = "0.1.0"
 edition = "2021"
 description = "Sendet den Ton gewählter Programme an den eigenen Discord-Bot"
+# Adresse des öffentlichen Quellcodes (https://…); der Info-Reiter der App zeigt sie an, sobald sie hier steht
+repository = ""
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
