@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "bun:test";
 import { loadConfig } from "../src/config.ts";
-import { JitterBuffer } from "../src/jitter.ts";
-import { CODE_TTL_MS, Pairing } from "../src/pairing.ts";
-import { createLivePlayer } from "../src/player.ts";
-import { testTone } from "../src/tone.ts";
+import { JitterBuffer } from "../src/voice/jitter.ts";
+import { CODE_TTL_MS, Pairing } from "../src/store/pairing.ts";
+import { createLivePlayer } from "../src/voice/player.ts";
+import { testTone } from "../src/voice/tone.ts";
 
 const p = (n: number) => Buffer.from([n]);
 const sleep = (ms: number) => Bun.sleep(ms);

@@ -1,6 +1,6 @@
 // Einstellungen, die der Verwalter in Discord umschaltet. Für alle Benutzer gleich.
 import { join } from "node:path";
-import { readJson, writeJson } from "./store.ts";
+import { readJson, writeJson } from "./json.ts";
 
 export class Settings {
   private readonly file: string;

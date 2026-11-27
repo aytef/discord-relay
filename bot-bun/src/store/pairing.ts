@@ -2,7 +2,7 @@
 // Gespeichert wird nur dessen Hash. Jeder Benutzer hat genau ein gekoppeltes Gerät.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { join } from "node:path";
-import { readJson, writeJson } from "./store.ts";
+import { readJson, writeJson } from "./json.ts";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ohne leicht verwechselbare Zeichen
 export const CODE_TTL_MS = 5 * 60_000;

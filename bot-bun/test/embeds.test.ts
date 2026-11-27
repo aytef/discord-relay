@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "../src/embeds.ts";
+import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "../src/discord/embeds.ts";
 
 test("Kopplungs-Embed: Code und Adresse kopierbar, Ablauf als Discord-Zeitstempel", () => {
   const embed = pairingEmbed("ABCD-2345", 1_800_000_300_500, "wss://musik.example.org/relay").toJSON();

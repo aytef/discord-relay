@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createPairingNotice } from "../src/notice.ts";
+import { createPairingNotice } from "../src/discord/notice.ts";
 
 function rig() {
   const sent: string[] = [], errors: string[] = [];

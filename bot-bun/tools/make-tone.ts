@@ -15,5 +15,5 @@ for (let f = 0; f < seconds * 50; f++) {
   frames.push(Buffer.from(encoder.encode(pcm, samples)).toString("base64"));
 }
 encoder.delete();
-await Bun.write(new URL("../src/tone-frames.json", import.meta.url), JSON.stringify(frames) + "\n");
+await Bun.write(new URL("../src/voice/tone-frames.json", import.meta.url), JSON.stringify(frames) + "\n");
 console.log(`${frames.length} Pakete geschrieben.`);

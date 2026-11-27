@@ -3,7 +3,7 @@ import OpusScript from "opusscript";
 import { PassThrough } from "node:stream";
 import { loadConfig } from "../src/config.ts";
 import { PREFIX, emit, failure, watchParent } from "../src/local.ts";
-import { testTone } from "../src/tone.ts";
+import { testTone } from "../src/voice/tone.ts";
 
 const base = { ENV_FILE: "/nicht/da", DISCORD_TOKEN: "x", DISCORD_OWNER_ID: "123456789012345679" };
 

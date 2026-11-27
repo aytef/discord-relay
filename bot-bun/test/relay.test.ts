@@ -3,8 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "bun:test";
-import { Pairing } from "../src/pairing.ts";
-import { CLOSE, MAX_FRAME, createRelay, type RelayOptions } from "../src/relay.ts";
+import { Pairing } from "../src/store/pairing.ts";
+import { CLOSE, MAX_FRAME, createRelay, type RelayOptions } from "../src/relay/server.ts";
 
 const sleep = (ms: number) => Bun.sleep(ms);
 const cleanup: (() => void)[] = [];

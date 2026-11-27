@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, LabelBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
-import { MAX_ALLOWED, type AllowedUser } from "./access.ts";
+import { MAX_ALLOWED, type AllowedUser } from "../store/access.ts";
 import type { Candidate } from "./lookup.ts";
 
 const ACCENT = 0x6a4fd0; // Lila aus dem Theme der App

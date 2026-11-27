@@ -1,9 +1,9 @@
 // Verwalter-Optionen komplett über Embeds: Knöpfe unter /relay (Benutzer verwalten, Serverfolgen), nur für den Verwalter in der DM.
 import { MessageFlags, type ButtonInteraction, type Client, type Guild, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction } from "discord.js";
-import { MAX_ALLOWED, type Access } from "./access.ts";
+import { MAX_ALLOWED, type Access } from "../store/access.ts";
 import { USERS, addUserModal, usersMessage, type relayPanel } from "./embeds.ts";
 import { findUsers, type Candidate, type Directory } from "./lookup.ts";
-import type { Settings } from "./settings.ts";
+import type { Settings } from "../store/settings.ts";
 
 const candidate = (m: GuildMember): Candidate => ({ id: m.id, username: m.user.username, name: m.displayName, bot: m.user.bot });
 /** Beides geht ohne die privilegierte Berechtigung „Server Members“. */

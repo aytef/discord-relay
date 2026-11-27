@@ -1,7 +1,7 @@
 // WebSocket zur Companion-App. Protokoll: siehe PROTOCOL.md.
 import type { Server, ServerWebSocket } from "bun";
-import type { Pairing } from "./pairing.ts";
-import type { VoiceSink } from "./sink.ts";
+import type { Pairing } from "../store/pairing.ts";
+import type { VoiceSink } from "../voice/sink.ts";
 
 export const PROTOCOL = 1;
 export const MAX_FRAME = 4000; // Bytes; ein Opus-Paket von 20 ms ist deutlich kleiner

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { VoiceConnectionStatus } from "@discordjs/voice";
 import { EventEmitter } from "node:events";
 import { InteractionContextType } from "discord.js";
-import { DM_ONLY, createRegistrar, globalCommands, guildCommands } from "../src/commands.ts";
-import { createVoice } from "../src/voice.ts";
+import { DM_ONLY, createRegistrar, globalCommands, guildCommands } from "../src/discord/commands.ts";
+import { createVoice } from "../src/voice/connection.ts";
 
 /** Nachbau wie in der Bibliothek: je Server eine Verbindung, ein erneuter Beitritt dort liefert dasselbe Objekt. */
 function fakeDiscord() {

@@ -8,8 +8,8 @@ Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse 
 
 | Ordner | Inhalt |
 |---|---|
-| `bot-go/` | Der Bot in **Go**, im Aufbau (siehe `bot-go/README.md`); noch kein Ersatz |
-| `bot-bun/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun** (erprobt, der Standard). Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
+| `bot-go/` | Derselbe Bot in **Go** (viel kleiner), in Discord noch zu erproben: siehe `bot-go/README.md` |
+| `bot-bun/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun** (erprobt, der Standard). In `src/`: `discord/`, `voice/`, `relay/`, `store/`. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
 | `app/core/` | Plattformunabhängiger Kern der App (Takten, Opus, Verbindung, Programmauswahl), unter Linux testbar |
 | `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
 | `PROTOCOL.md` | Protokoll zwischen App und Bot |

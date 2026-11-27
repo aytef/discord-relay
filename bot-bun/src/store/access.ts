@@ -1,6 +1,6 @@
 // Wer den Bot benutzen darf: der Verwalter (DISCORD_OWNER_ID) immer, dazu die von ihm freigeschalteten Benutzer.
 import { join } from "node:path";
-import { readJson, writeJson } from "./store.ts";
+import { readJson, writeJson } from "./json.ts";
 
 export type AllowedUser = { id: string; name: string };
 /** So viele passen in das Auswahlmenü von Discord, mit dem man sie wieder entfernt. */

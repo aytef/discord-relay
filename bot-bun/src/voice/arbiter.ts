@@ -7,7 +7,7 @@ export const BUSY = "Der Bot wird gerade von jemand anderem benutzt.";
 const NOT_IN_VOICE = "Du bist in keinem Sprachkanal: tritt einem bei und starte dann erneut";
 const IDLE: SinkStatus = { channel: null, buffered: 0, dropped: 0, underruns: 0 };
 
-/** Die eine Sprachverbindung (siehe voice.ts). */
+/** Die eine Sprachverbindung (siehe connection.ts). */
 export type Voice = {
   join(channel: VoiceBasedChannel): Promise<void>;
   start(channel: VoiceBasedChannel): Promise<void>;

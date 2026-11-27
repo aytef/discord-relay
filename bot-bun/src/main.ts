@@ -1,19 +1,19 @@
 import { generateDependencyReport } from "@discordjs/voice";
 import { Client, Events, GatewayIntentBits, MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type VoiceBasedChannel } from "discord.js";
-import { Access } from "./access.ts";
-import { createArbiter } from "./arbiter.ts";
-import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./commands.ts";
+import { Access } from "./store/access.ts";
+import { createArbiter } from "./voice/arbiter.ts";
+import { DM_ONLY, GLOBAL, createRegistrar, globalCommands, guildCommands } from "./discord/commands.ts";
 import { loadConfig } from "./config.ts";
-import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "./embeds.ts";
-import { createManagement } from "./manage.ts";
+import { BUTTON, pairedMessage, pairingEmbed, relayPanel, unpairedEmbed } from "./discord/embeds.ts";
+import { createManagement } from "./discord/manage.ts";
 import { emit, failure, watchParent } from "./local.ts";
-import { createPairingNotice } from "./notice.ts";
-import { CODE_TTL_MS, Pairing } from "./pairing.ts";
-import { createPresence } from "./presence.ts";
-import { createRelay } from "./relay.ts";
-import { Settings } from "./settings.ts";
-import { testTone } from "./tone.ts";
-import { createVoice } from "./voice.ts";
+import { createPairingNotice } from "./discord/notice.ts";
+import { CODE_TTL_MS, Pairing } from "./store/pairing.ts";
+import { createPresence } from "./discord/presence.ts";
+import { createRelay } from "./relay/server.ts";
+import { Settings } from "./store/settings.ts";
+import { testTone } from "./voice/tone.ts";
+import { createVoice } from "./voice/connection.ts";
 
 let config: ReturnType<typeof loadConfig>;
 try { config = loadConfig(); }

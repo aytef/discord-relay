@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Access, MAX_ALLOWED } from "../src/access.ts";
-import { BUSY, createArbiter, type Voice } from "../src/arbiter.ts";
-import { USERS, addUserModal, relayPanel, usersMessage } from "../src/embeds.ts";
-import { Settings } from "../src/settings.ts";
-import { findUsers, type Candidate, type Directory } from "../src/lookup.ts";
-import { createPresence, presenceFor } from "../src/presence.ts";
+import { Access, MAX_ALLOWED } from "../src/store/access.ts";
+import { BUSY, createArbiter, type Voice } from "../src/voice/arbiter.ts";
+import { USERS, addUserModal, relayPanel, usersMessage } from "../src/discord/embeds.ts";
+import { Settings } from "../src/store/settings.ts";
+import { findUsers, type Candidate, type Directory } from "../src/discord/lookup.ts";
+import { createPresence, presenceFor } from "../src/discord/presence.ts";
 
 describe("Freischaltungen", () => {
   test("Verwalter immer, andere nur freigeschaltet; übersteht den Neustart", () => {
