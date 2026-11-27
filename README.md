@@ -8,7 +8,8 @@ Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse 
 
 | Ordner | Inhalt |
 |---|---|
-| `bot/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun**. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
+| `bot-go/` | Der Bot in **Go**, im Aufbau (siehe `bot-go/README.md`); noch kein Ersatz |
+| `bot-bun/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun** (erprobt, der Standard). Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
 | `app/core/` | Plattformunabhängiger Kern der App (Takten, Opus, Verbindung, Programmauswahl), unter Linux testbar |
 | `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
 | `PROTOCOL.md` | Protokoll zwischen App und Bot |
@@ -43,7 +44,7 @@ Discord manchmal erst nach einem Neuladen (Strg+R). Antworten sieht nur du.
 Verbindungsaufbau weiter. Nach `/leave` bleibt er weg, bis du erneut startest oder `/join` ausführst. Gehst du aus dem Sprachkanal oder auf einen Server ohne
 den Bot (oder in einen Kanal, den er nicht betreten darf), bleibt er, wo er ist.
 
-Ohne Docker: `cd bot && bun install && bun src/main.ts`.
+Ohne Docker: `cd bot-bun && bun install && bun src/main.ts`.
 
 ### Mehrere Benutzer
 
@@ -107,7 +108,7 @@ Dann:
 
 Die Oberfläche (`app/ui`: Vite, React, Tailwind, shadcn/ui; Theme aus harnessey) baut Tauri dabei selbst. Wer ohne `cargo tauri` baut oder prüft, führt
 vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein. Außerdem muss das Beiprogramm da sein
-(`app/src-tauri/binaries/`; `bun tools/sidecar.ts` in `bot/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
+(`app/src-tauri/binaries/`; `bun tools/sidecar.ts` in `bot-bun/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
 mit dem passenden Namen).
 
 Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
@@ -154,7 +155,7 @@ bevor du fremde Inhalte teilst.
 
 ## Entwicklung und Tests
 
-    cd bot && bun test && bunx tsc --noEmit
+    cd bot-bun && bun test && bunx tsc --noEmit
     cd app && cargo test                      # Kern (läuft auch unter Linux; braucht CMake)
     cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # Windows-Teil von Linux aus prüfen
 

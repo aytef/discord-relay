@@ -3,7 +3,7 @@
 name: discord-relay
 services:
   bot:
-    build: ./bot
+    build: ./bot-bun
     container_name: discord-relay-bot
     restart: unless-stopped
     environment:

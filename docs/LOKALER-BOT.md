@@ -18,8 +18,8 @@ Abhängigkeitsbericht ist nur die fehlende Versionsanzeige. Für Windows und mac
 (Beim Ausprobieren nie denselben Token an zwei laufenden Bots verwenden.)
 
 ## Stand der Änderungen
-**Bot, erledigt:** eingebetteter Testton (`bot/tools/make-tone.ts` erzeugt ihn, `opusscript` ist nur noch Entwicklungsabhängigkeit), lokaler Modus,
-`bun run compile` (baut `bot/dist/relay-bot` für den Rechner, auf dem es läuft). Unter Linux kompiliert geprüft: Fehlermeldungen; Ende des Beiprozesses nach
+**Bot, erledigt:** eingebetteter Testton (`bot-bun/tools/make-tone.ts` erzeugt ihn, `opusscript` ist nur noch Entwicklungsabhängigkeit), lokaler Modus,
+`bun run compile` (baut `bot-bun/dist/relay-bot` für den Rechner, auf dem es läuft). Unter Linux kompiliert geprüft: Fehlermeldungen; Ende des Beiprozesses nach
 `kill -9` der Eltern (mit Gegenprobe). Die Bereit-Meldung nach erfolgreicher Anmeldung ist **noch nicht mit echtem Token** geprüft.
 
 ### Schnittstelle zur App
@@ -37,7 +37,7 @@ Start mit `RELAY_LOCAL=1`, `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DATA_DIR`. Eine
 
 **App, eingebaut:** Reiter „server-adresse / eigener bot“, Token im Schlüsselspeicher (Weitergabe nur als Umgebungsvariable), Start und Überwachung
 (`app/core/src/sidecar.rs`, `app/src-tauri/src/local.rs`), automatische Kopplung ohne gespeicherten Schlüssel, Einladungslink und Neustart in den
-Einstellungen. Tauri baut das Beiprogramm vor jedem Bau selbst (`bot/tools/sidecar.ts`), nur für das System, auf dem gebaut wird.
+Einstellungen. Tauri baut das Beiprogramm vor jedem Bau selbst (`bot-bun/tools/sidecar.ts`), nur für das System, auf dem gebaut wird.
 Unter macOS ist dafür „Hardened Runtime“ abgeschaltet; für eine Notarisierung braucht das Beiprogramm JIT-Entitlements.
 
 **Auf Windows und macOS noch zu prüfen:**

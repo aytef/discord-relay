@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": { "script": "bun install --frozen-lockfile && bun run build && cd ../../bot && bun install --frozen-lockfile && bun tools/sidecar.ts", "cwd": "../ui" },
-    "beforeDevCommand": { "script": "cd ../../bot && bun install --frozen-lockfile && bun tools/sidecar.ts && cd ../app/ui && bun install --frozen-lockfile && bun run dev", "cwd": "../ui" }
+    "beforeBuildCommand": { "script": "bun install --frozen-lockfile && bun run build && cd ../../bot-bun && bun install --frozen-lockfile && bun tools/sidecar.ts", "cwd": "../ui" },
+    "beforeDevCommand": { "script": "cd ../../bot-bun && bun install --frozen-lockfile && bun tools/sidecar.ts && cd ../app/ui && bun install --frozen-lockfile && bun run dev", "cwd": "../ui" }
   },
   "app": {
     "withGlobalTauri": true,
