@@ -1,25 +1,35 @@
 // im fertigen Programm kein Konsolenfenster
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn main() {
-    eprintln!("Die Companion-App läuft nur unter Windows. Auf anderen Systemen lässt sich der Kern prüfen: cargo test -p relay-core");
+    eprintln!("Die Companion-App läuft nur unter Windows und macOS. Auf anderen Systemen lässt sich der Kern prüfen: cargo test -p relay-core");
 }
 
+// Aufnahme und „hier stumm“ hängen am Betriebssystem; alles andere ist gemeinsam
 #[cfg(windows)]
 mod capture;
-#[cfg(windows)]
-mod engine;
+#[cfg(target_os = "macos")]
+#[path = "macos/capture.rs"]
+mod capture;
 #[cfg(windows)]
 mod mixer;
-#[cfg(windows)]
+#[cfg(target_os = "macos")]
+#[path = "macos/mixer.rs"]
+mod mixer;
+
+#[cfg(any(windows, target_os = "macos"))]
+mod engine;
+#[cfg(any(windows, target_os = "macos"))]
 mod secret;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod settings;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
+mod shared;
+#[cfg(any(windows, target_os = "macos"))]
 mod tray;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod ui {
     use crate::engine::{Engine, Snapshot};
     use crate::settings::{Selection, SettingsFile};
@@ -95,7 +105,7 @@ mod ui {
                 crate::tray::show_window(app)
             }))
             .on_window_event(|window, event| {
-                // auch Alt+F4 und die Taskleiste schließen nur in den Infobereich
+                // auch Alt+F4, die Taskleiste und der rote Knopf unter macOS schließen nur in den Infobereich
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
@@ -128,6 +138,11 @@ mod ui {
             .build(tauri::generate_context!())
             .expect("Discord Relay konnte nicht starten")
             .run(|app, event| {
+                // macOS: ein Klick auf das Dock-Symbol holt das geschlossene Fenster zurück
+                #[cfg(target_os = "macos")]
+                if let tauri::RunEvent::Reopen { .. } = event {
+                    crate::tray::show_window(app);
+                }
                 // wichtig: Lautstärken zurückgeben, bevor das Programm endet
                 if let tauri::RunEvent::Exit = event {
                     if let Some(engine) = app.try_state::<Mutex<Engine>>() {
@@ -138,7 +153,7 @@ mod ui {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn main() {
     ui::run()
 }

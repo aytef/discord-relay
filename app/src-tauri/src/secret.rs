@@ -1,4 +1,4 @@
-//! Der Kopplungs-Schlüssel liegt in der Windows-Anmeldeinformationsverwaltung, nicht in einer Datei.
+//! Der Kopplungs-Schlüssel liegt in der Windows-Anmeldeinformationsverwaltung bzw. im macOS-Schlüsselbund, nicht in einer Datei.
 //! Er gehört zu genau einer Server-Adresse und wird nie an eine andere geschickt.
 use keyring::Entry;
 

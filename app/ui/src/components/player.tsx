@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { IS_MAC } from "@/lib/platform";
 import type { AudioApp, Selection, Snapshot } from "@/lib/relay";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +64,7 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
   const items = [
     ...list.map((a) => ({ value: appKey(a), label: `${a.playing ? "♪ " : ""}${a.name.replace(/\.exe$/i, "")}${list.filter((b) => b.name === a.name).length > 1 ? ` (${a.pid})` : ""}${a.missing ? " (spielt gerade nichts)" : ""}` })),
     { value: "allExceptDiscord", label: "alles außer Discord" },
-    { value: "all", label: "gesamter PC-Ton" },
+    { value: "all", label: IS_MAC ? "gesamter Mac-Ton" : "gesamter PC-Ton" },
   ];
   const value = !selected ? null : selected.kind === "app" ? appKey(match!) : selected.kind;
   const choose = (next: string | null) => {
@@ -96,7 +97,7 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
 
       <div className="mt-3"><Level value={streaming ? level : 0} /></div>
       <div className="mt-3 flex items-start justify-between">
-        <span title={!single ? "Nur für ein einzelnes Programm" : "Am PC fast unhörbar, im Kanal normal laut. Währenddessen die Lautstärke dieses Programms nicht verstellen."}>
+        <span title={!single ? "Nur für ein einzelnes Programm" : IS_MAC ? "Am Mac stumm, im Kanal normal laut" : "Am PC fast unhörbar, im Kanal normal laut. Währenddessen die Lautstärke dieses Programms nicht verstellen."}>
           <Button id="mute" variant="ghost" className={cn(side, muted && "bg-accent text-accent-foreground")} aria-pressed={muted} disabled={!single} onClick={() => onMute(!settings.muteLocal)}>
             {muted ? <HeadphoneOff /> : <Headphones />}hier stumm
           </Button>

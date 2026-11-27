@@ -1,4 +1,4 @@
-//! Symbol im Infobereich. Das Fenster lässt sich schließen, die App läuft dort weiter; beendet wird sie über das Menü.
+//! Symbol im Infobereich (Windows) bzw. in der Menüleiste (macOS). Das Fenster lässt sich schließen, die App läuft dort weiter; beendet wird sie über das Menü.
 use crate::engine::Engine;
 use relay_core::status_icon::{with_dot, Health};
 use std::sync::Mutex;
@@ -32,7 +32,8 @@ pub fn install(app: &App) -> tauri::Result<()> {
 
     let tray = TrayIconBuilder::with_id(ID)
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        // in der macOS-Menüleiste öffnet ein Linksklick üblicherweise das Menü; unter Windows zeigt er das Fenster
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .tooltip("Discord Relay")
         .on_menu_event(|app, event| {
             let engine = app.state::<Mutex<Engine>>();
@@ -56,7 +57,9 @@ pub fn install(app: &App) -> tauri::Result<()> {
                 ..
             } = event
             {
-                show_window(tray.app_handle());
+                if !cfg!(target_os = "macos") {
+                    show_window(tray.app_handle());
+                }
             }
         });
     tray.icon(status_icon(Health::Offline)).build(app)?;

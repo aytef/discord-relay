@@ -1,8 +1,9 @@
 //! Hält Verbindung und Aufnahme zusammen. Die Oberfläche fragt den Stand regelmäßig ab.
-use crate::capture::{self, Shared};
+use crate::capture;
 use crate::mixer::{MuteThread, Wish};
 use crate::secret;
 use crate::settings::{Selection, Settings, SettingsFile};
+use crate::shared::Shared;
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
 use relay_core::protocol::{check_url, Status};
 use relay_core::status_icon::Health;
@@ -36,7 +37,7 @@ pub struct Engine {
     mute_local: Arc<AtomicBool>,
     mute_note: Arc<Mutex<String>>,
     mute: MuteThread,
-    /// zwischengespeichert: die Oberfläche fragt oft, der Windows-Tresor soll das nicht jedes Mal sehen
+    /// zwischengespeichert: die Oberfläche fragt oft, der Schlüsselspeicher des Systems soll das nicht jedes Mal sehen
     paired: Arc<AtomicBool>,
     /// zählt Verbindungen: Meldungen einer ersetzten dürfen die neue nicht überschreiben
     generation: Arc<AtomicU32>,
@@ -296,6 +297,7 @@ impl Engine {
         if self.settings.selection.is_none() {
             return Err("Bitte zuerst eine Tonquelle wählen.".into());
         }
+        capture::check()?;
         let offline = self.link.lock().unwrap().state == "offline";
         if offline {
             self.connect()?;

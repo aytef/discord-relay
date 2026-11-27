@@ -26,7 +26,7 @@ function Appearance() {
   return (
     <div className="space-y-5">
       <Group label="theme">
-        <div role="radiogroup" aria-label="Theme" title="„system“ folgt der Einstellung von Windows." className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
+        <div role="radiogroup" aria-label="Theme" title="„system“ folgt der Einstellung deines Betriebssystems." className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
           {THEMES.map((t) => (
             <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
               className={cn("cursor-pointer px-4 py-1.5", theme === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t.label}</button>

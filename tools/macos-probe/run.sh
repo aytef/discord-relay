@@ -16,6 +16,7 @@ while [ "$count" -gt 0 ]; do
 done
 tail -f "$log" &
 follow=$!
-trap 'kill "$follow" 2>/dev/null || true; rm -f "$log"' EXIT
+# „wait“ danach: sonst meldet die Shell das beendete tail als „Terminated: 15“
+trap 'kill "$follow" 2>/dev/null || true; wait "$follow" 2>/dev/null || true; rm -f "$log"' EXIT
 open -n -W --stdout "$log" --stderr "$log" "$dir/RelayProbe.app" --args "$@"
 sleep 1

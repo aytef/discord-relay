@@ -25,5 +25,17 @@ Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
 6. **Paketierung:** `Info.plist` mit Begründung für die Tonaufnahme (`NSAudioCaptureUsageDescription`, so im [AudioCap-Beispiel](https://github.com/insidegui/AudioCap)), DMG-Ziel.
    Für dich allein reicht ein selbst gebautes, lokal signiertes Programm; Notarisierung (bezahltes Apple-Entwicklerkonto) erst zum Weitergeben.
 
-## Offene Fragen
-- macOS-Version des Macs? (mindestens 14.4)
+## Stand (2026-11-27)
+- **Probe auf macOS 26.6.2 (M2 Max), Musik-App:** kompiliert, Aufnahme in 48 kHz Stereo; im Stumm-Lauf praktisch gleicher Pegel wie hörbar. Vom Benutzer als „scheint zu klappen“ bestätigt.
+  Noch nicht berichtet: Safari, Chromium-Browser, Verhalten nach einem Absturz.
+- Safari spielt als `com.apple.WebKit.GPU`; diese Kennung nutzen auch andere Programme.
+- **Oberfläche und App-Hülle** bauen für macOS (Ampel-Knöpfe, Menüleiste, Schlüsselbund; noch auf keinem Mac gebaut). Aufnahme und „hier stumm“ sind Platzhalter
+  (`src-tauri/src/macos/`).
+
+## Auf dem Mac bauen
+Nötig: Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs), [Bun](https://bun.sh), CMake (`brew install cmake`, für den Opus-Codec).
+
+    cargo install tauri-cli --version "^2" --locked
+    cd app/src-tauri
+    cargo tauri dev            # zum Ausprobieren
+    cargo tauri build          # App und DMG: app/target/release/bundle/

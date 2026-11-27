@@ -2,7 +2,7 @@
 name = "relay-companion"
 version = "0.1.0"
 edition = "2021"
-description = "Sendet den Ton gewählter Windows-Programme an den eigenen Discord-Bot"
+description = "Sendet den Ton gewählter Programme an den eigenen Discord-Bot"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -20,3 +20,6 @@ wasapi = "0.27"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }

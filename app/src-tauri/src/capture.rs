@@ -1,12 +1,12 @@
 //! Aufnahme über WASAPI „Process Loopback“: der Ton eines Programms (samt Unterprozessen) oder alles außer einem.
 use crate::settings::Selection;
+use crate::shared::Shared;
 use relay_core::apps::{find_root, group, App, Process};
 use relay_core::audio::{apply_gain, Framer, OpusEncoder, CHANNELS, SAMPLE_RATE};
 use relay_core::mute::Boost;
-use relay_core::switch::{Run, Switch};
+use relay_core::switch::Run;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 use tokio::sync::mpsc::{error::TrySendError, Sender};
@@ -35,6 +35,11 @@ pub fn processes(system: &mut System) -> HashMap<u32, Process> {
             )
         })
         .collect()
+}
+
+/// Lässt sich auf diesem System aufnehmen? Unter Windows immer.
+pub fn check() -> Result<(), String> {
+    Ok(())
 }
 
 /// Programme mit Audio-Sitzung auf einem der aktiven Ausgabegeräte, spielende zuerst.
@@ -150,21 +155,6 @@ impl Drop for Stream {
     fn drop(&mut self) {
         let _ = self.client.stop_stream();
     }
-}
-
-#[derive(Clone)]
-pub struct Shared {
-    pub switch: Switch,
-    pub selection: Arc<Mutex<Option<Selection>>>,
-    /// f32 als Bits
-    pub volume: Arc<AtomicU32>,
-    pub bitrate: Arc<AtomicU32>,
-    /// „hier stumm“: so viel verstärken (f32-Bits, 0 = nicht)
-    pub boost: Arc<AtomicU32>,
-    /// Spitzenpegel 0…1000 für die Anzeige
-    pub level: Arc<AtomicU32>,
-    /// Was die Aufnahme gerade tut, für die Anzeige
-    pub note: Arc<Mutex<String>>,
 }
 
 /// Läuft in einem eigenen Thread, bis dieser Lauf beendet wird. Schickt fertige Opus-Pakete an die Verbindung.
