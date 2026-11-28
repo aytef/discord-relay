@@ -3,13 +3,12 @@
 Spielt den Ton deines Windows-PCs über einen eigenen Discord-Bot im Sprachkanal ab.
 
 ```
-Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse Proxy ──ws──▶ Bot (VPS, Bun) ──▶ Discord-Sprachkanal
+Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse Proxy ──ws──▶ Bot (VPS, Go) ──▶ Discord-Sprachkanal
 ```
 
 | Ordner | Inhalt |
 |---|---|
-| `bot-go/` | Derselbe Bot in **Go** (viel kleiner), in Discord noch zu erproben: siehe `bot-go/README.md` |
-| `bot-bun/` | Discord-Bot und WebSocket-Relay, Laufzeit **Bun** (erprobt, der Standard). In `src/`: `discord/`, `voice/`, `relay/`, `store/`. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). |
+| `bot/` | Discord-Bot und WebSocket-Relay in **Go**. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). Einzelheiten: [bot/README.md](bot/README.md) |
 | `app/core/` | Plattformunabhängiger Kern der App (Takten, Opus, Verbindung, Programmauswahl), unter Linux testbar |
 | `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
 | `PROTOCOL.md` | Protokoll zwischen App und Bot |
@@ -44,7 +43,7 @@ Discord manchmal erst nach einem Neuladen (Strg+R). Antworten sieht nur du.
 Verbindungsaufbau weiter. Nach `/leave` bleibt er weg, bis du erneut startest oder `/join` ausführst. Gehst du aus dem Sprachkanal oder auf einen Server ohne
 den Bot (oder in einen Kanal, den er nicht betreten darf), bleibt er, wo er ist.
 
-Ohne Docker: `cd bot-bun && bun install && bun src/main.ts`.
+Ohne Docker: siehe [bot/README.md](bot/README.md).
 
 ### Mehrere Benutzer
 
@@ -100,6 +99,7 @@ Voraussetzungen:
 - **CMake** im PATH (`winget install Kitware.CMake`), für den Opus-Codec. LLVM wird nicht gebraucht.
 - WebView2 (bei Windows 11 vorhanden)
 - [Bun](https://bun.sh) im PATH, für die Oberfläche (`winget install Oven-sh.Bun`)
+- [Go](https://go.dev/dl) ab 1.26 im PATH, für den Bot (`winget install GoLang.Go`)
 
 Dann:
 
@@ -110,19 +110,17 @@ Dann:
 
 Die Oberfläche (`app/ui`: Vite, React, Tailwind, shadcn/ui; Theme aus harnessey) baut Tauri dabei selbst. Wer ohne `cargo tauri` baut oder prüft, führt
 vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein. Außerdem muss das Beiprogramm da sein
-(`app/src-tauri/binaries/`; `bun tools/sidecar.ts` in `bot-bun/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
+(`app/src-tauri/binaries/`; `go run ./tools/sidecar` in `bot/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
 mit dem passenden Namen).
 
-**Mit Build-Skript** (vom Projektordner aus, Windows und macOS), wahlweise mit dem einen oder dem anderen Bot als Beiprogramm:
+**Mit Build-Skript** (vom Projektordner aus, Windows und macOS):
 
-    bun tools/build-app-bun.ts     # App mit Bun-Bot (erprobt)   → build/bun/
-    bun tools/build-app-go.ts      # App mit Go-Bot (kleiner)    → build/go/     (braucht zusätzlich Go ab 1.26)
+    bun tools/build-app.ts         # → build/
 
-In `build/<Variante>/` liegen danach der Installer (Windows) bzw. App und DMG (macOS) **und die beiden Programme einzeln**: `relay-companion` und
+In `build/` liegen danach der Installer (Windows) bzw. App und DMG (macOS) **und die beiden Programme einzeln**: `relay-companion` und
 `relay-bot` (unter Windows mit `.exe`). Liegen beide im selben Ordner, findet die App ihren Bot auch ohne Installation. Einzeln fehlt, was der Installer
 erledigt: Unter Windows muss WebView2 vorhanden sein (bei Windows 11 dabei), der Bot allein braucht eine `.env` und die Angaben `ENV_FILE` und `DATA_DIR`
 (siehe `start-bot.cmd` des Installers: er schreibt genau diese). Unter macOS ist für die Freigabe zur Tonaufnahme die `.app` der richtige Weg. Zusätzliche Angaben gehen an `cargo tauri build` weiter.
-Ein einfaches `cargo tauri build` baut wie bisher mit dem Bun-Bot.
 
 **Teile im Windows-Installer.** Auf der Seite „Komponenten“ wählst du **Companion-App** und **Discord-Bot**, mindestens eines davon. Updates und eine
 erneute Installation behalten die Wahl; abgewählte Teile werden entfernt. Unbeaufsichtigt: `/S`, dazu `/NOBOT` oder `/NOAPP`. Der Download ist immer gleich
@@ -182,7 +180,7 @@ bevor du fremde Inhalte teilst.
 
 ## Entwicklung und Tests
 
-    cd bot-bun && bun test && bunx tsc --noEmit
+    cd bot && go vet ./... && go test -race ./...
     cd app && cargo test                      # Kern (läuft auch unter Linux; braucht CMake)
     cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # Windows-Teil von Linux aus prüfen
 

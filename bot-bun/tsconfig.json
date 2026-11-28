@@ -1,1 +1,0 @@
-{ "compilerOptions": { "target": "es2023", "module": "preserve", "moduleResolution": "bundler", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "types": ["bun"], "skipLibCheck": true, "resolveJsonModule": true }, "include": ["src", "test"] }

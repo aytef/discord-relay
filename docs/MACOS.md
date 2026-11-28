@@ -45,7 +45,7 @@ Anders als Windows kann die Beschreibung mehrere Prozesse aufnehmen.
 5. Während der Wiedergabe auf Kopfhörer wechseln (auch mit 44,1 kHz): Ton läuft nach kurzer Lücke weiter.
 
 ## Auf dem Mac bauen
-Nötig: Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs), [Bun](https://bun.sh), CMake (`brew install cmake`, für den Opus-Codec).
+Nötig: Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs), [Bun](https://bun.sh) (Oberfläche), [Go](https://go.dev/dl) ab 1.26 (Bot), CMake (`brew install cmake`, für den Opus-Codec).
 
     cargo install tauri-cli --version "^2" --locked
     cd app/src-tauri
