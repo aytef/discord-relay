@@ -1,10 +1,11 @@
 [package]
 name = "relay-companion"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2021"
-description = "Sendet den Ton gewählter Programme an den eigenen Discord-Bot"
-# Adresse des öffentlichen Quellcodes (https://…); der Info-Reiter der App zeigt sie an, sobald sie hier steht
-repository = ""
+description = "Sends the audio of chosen programs to your own Discord bot"
+license = "MIT"
+# Address of the public source code; the app's info tab shows it
+repository = "https://git.bytefor.ge/aytef/discord-audio-relay"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

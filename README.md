@@ -1,83 +1,87 @@
-# discord-relay
+# discord-audio-relay
 
-Spielt den Ton deines Windows-PCs über einen eigenen Discord-Bot im Sprachkanal ab.
+Plays the audio of your Windows or macOS computer in a Discord voice channel through your own Discord bot.
 
 ```
-Windows: Programm → Companion-App (Aufnahme, Opus) ──wss──▶ Reverse Proxy ──ws──▶ Bot (VPS, Go) ──▶ Discord-Sprachkanal
+Windows: program → companion app (capture, Opus) ──wss──▶ reverse proxy ──ws──▶ bot (VPS, Go) ──▶ Discord voice channel
 ```
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `bot/` | Discord-Bot und WebSocket-Relay in **Go**. Reicht die Opus-Pakete ohne Umkodieren durch (kein FFmpeg). Einzelheiten: [bot/README.md](bot/README.md) |
-| `app/core/` | Plattformunabhängiger Kern der App (Takten, Opus, Verbindung, Programmauswahl), unter Linux testbar |
-| `app/src-tauri/`, `app/ui/` | Windows-App (Tauri): Aufnahme über WASAPI „Process Loopback“, Oberfläche |
-| `PROTOCOL.md` | Protokoll zwischen App und Bot |
+| `bot/` | Discord bot and WebSocket relay in **Go**. Passes the Opus packets through without re-encoding (no FFmpeg). Details: [bot/README.md](bot/README.md) |
+| `app/core/` | Platform-independent core of the app (timing, Opus, connection, program selection), testable on Linux |
+| `app/src-tauri/`, `app/ui/` | Desktop app (Tauri): capture through WASAPI process loopback on Windows and Core Audio on macOS, plus the user interface |
+| `PROTOCOL.md` | Protocol between app and bot |
+| `docs/` | Release notes, local bot, macOS |
 
-`DISCORD_OWNER_ID` ist der **Verwalter**. Er kann weitere Benutzer freischalten (siehe „Mehrere Benutzer“). Je Benutzer ist genau ein Gerät gekoppelt. Der Bot läuft auf **beliebig vielen
-Servern**: Er kommt dorthin, wo du gerade im Sprachkanal bist, und folgt dir beim Wechsel, auch auf einen anderen Server.
+> **Note:** The app's interface and most of the sub-documents (`bot/README.md`, `PROTOCOL.md`, `docs/`) are currently in German. This README and the release notes are in English.
+> Interface labels are quoted below in their German wording, with the meaning in brackets.
 
-## 1. Discord-Anwendung anlegen
+`DISCORD_OWNER_ID` is the **manager**. The manager can allow further users (see [Several users](#several-users)). Each user has exactly one paired device. The bot runs on
+**any number of servers**: it joins the voice channel you are in and follows you when you switch, also to another server.
 
-1. <https://discord.com/developers/applications> → **New Application** → Seite **Bot** → **Reset Token**. Den Token nur in `.env` eintragen.
-   „Privileged Gateway Intents“ werden **nicht** gebraucht. „Public Bot“ ausschalten (dann kann nur du ihn einladen, auf jeden Server, auf dem du die nötigen Rechte hast).
-2. Einladen (deine Application-ID einsetzen). Rechte: Kanal sehen, Verbinden, Sprechen:
+## 1. Create the Discord application
+
+1. <https://discord.com/developers/applications> → **New Application** → page **Bot** → **Reset Token**. Put the token only into `.env`.
+   "Privileged Gateway Intents" are **not** needed. Turn "Public Bot" off (then only you can invite it, to any server where you have the required permissions).
+2. Invite the bot (insert your application ID). Permissions: view channel, connect, speak:
    `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot%20applications.commands&permissions=3146752`
-   Für jeden weiteren Server denselben Link erneut öffnen (der Bot gibt ihn beim Start auch im Log aus).
-   Einladen kann nur, wer auf dem Server „Server verwalten“ darf.
-3. In Discord den Entwicklermodus einschalten und **deine Benutzer-ID** kopieren.
+   Open the same link again for every further server (the bot also prints it to its log on startup).
+   Only someone with "Manage Server" on that server can invite it.
+3. Turn on developer mode in Discord and copy **your user ID**.
 
-## 2. Bot auf dem VPS
+## 2. Bot on a VPS
 
-    cp .env.example .env && chmod 600 .env     # ausfüllen
+    cp .env.example .env && chmod 600 .env     # fill in
     docker compose up -d --build
-    docker compose logs -f                     # „Angemeldet als …“
+    docker compose logs -f                     # "Angemeldet als …" (logged in as …)
     curl http://127.0.0.1:8790/health          # ok
 
-Danach in Discord: Sprachkanal betreten → **`/test`**. Hörst du zwei Töne, stehen Verbindung und Verschlüsselung.
-Weitere Befehle auf dem Server: `/join`, `/leave`, `/status`. **In der Direktnachricht an den Bot:** `/relay` (Status mit Knöpfen zum Koppeln, Entkoppeln und
-Aktualisieren), `/pair`, `/unpair` (auch `/status`). Sobald die App einen Code eingelöst hat, bestätigt der Bot das (wie die anderen Antworten nur für dich und verwerfbar).
-Die DM öffnest du per Klick auf den Bot in der Mitgliederliste; dafür müssen Direktnachrichten von Servermitgliedern erlaubt sein. Globale Befehle zeigt
-Discord manchmal erst nach einem Neuladen (Strg+R). Antworten sieht nur du.
+Then in Discord: join a voice channel → **`/test`**. If you hear two tones, the connection and the encryption work.
+More commands on a server: `/join`, `/leave`, `/status`. **In a direct message to the bot:** `/relay` (status with buttons to pair, unpair and
+refresh), `/pair`, `/unpair` (also `/status`). As soon as the app has redeemed a code, the bot confirms it (like the other replies, visible only to you and dismissible).
+Open the DM by clicking the bot in the member list; direct messages from server members must be allowed for that. Discord sometimes shows global commands only
+after a reload (Ctrl+R). Only you see the replies.
 
-**Mitkommen:** Solange der Bot in einem Kanal ist, folgt er dir, wenn du den Kanal oder den Server wechselst; eine laufende Wiedergabe geht nach dem
-Verbindungsaufbau weiter. Nach `/leave` bleibt er weg, bis du erneut startest oder `/join` ausführst. Gehst du aus dem Sprachkanal oder auf einen Server ohne
-den Bot (oder in einen Kanal, den er nicht betreten darf), bleibt er, wo er ist.
+**Following:** While the bot is in a channel it follows you when you change channel or server; a running playback continues once the
+connection is up again. After `/leave` it stays away until you start again or run `/join`. If you leave the voice channel, or go to a server without
+the bot (or into a channel it may not enter), it stays where it is.
 
-Ohne Docker: siehe [bot/README.md](bot/README.md).
+Without Docker: see [bot/README.md](bot/README.md).
 
-### Mehrere Benutzer
+### Several users
 
-Nur der Verwalter, in der DM: **`/relay` → „Benutzer verwalten“**. **Hinzufügen** öffnet ein Eingabefeld für Benutzername oder Benutzer-ID (die Person
-muss auf einem Server mit dem Bot sein; passt nur ein Spitzname, wählst du aus den Treffern). Entfernt wird über das Auswahlmenü.
-Höchstens 25 Benutzer; gespeichert in `allowed.json` im Datenordner. Freigeschaltete nutzen alles andere wie du: Sie koppeln ihre eigene App per DM
-(`/relay`) und brauchen die Companion-App sowie Netzzugang zur Relay-Adresse (bei „NetBird-Only Access“ also dein NetBird). Entziehst du die Freischaltung,
-wird ihre App sofort abgemeldet.
+Only the manager, in the DM: **`/relay` → "Benutzer verwalten" (manage users)**. **Add** opens an input for a user name or user ID (the person
+must be on a server with the bot; if only a nickname matches, you choose from the hits). Users are removed through the selection menu.
+At most 25 users, stored in `allowed.json` in the data folder. Allowed users use everything else like you: they pair their own app by DM
+(`/relay`) and need the companion app and network access to the relay address (for example your VPN if the address is private). If you withdraw access,
+their app is signed out immediately.
 
-**Statusanzeige** am Bot: grün „Frei“, rot „Besetzt: Anzeigename“. Besetzt heißt, jemand sendet gerade. Das sehen **alle** auf den Servern des Bots.
+**Status display** on the bot: green "Frei" (free), red "Besetzt: display name" (busy). Busy means someone is sending right now. **Everyone** on the bot's servers can see this.
 
-**Bot einladen** (nur Verwalter, nur im Serverbetrieb): der Link-Knopf unter `/relay` öffnet Discords Seite, um den Bot auf einen weiteren Server zu holen.
+**Invite the bot** (manager only, server operation only): the link button under `/relay` opens Discord's page to bring the bot to another server.
 
-**Serverfolgen** (nur Verwalter, Knopf unter `/relay`, gilt für alle, anfangs an): Aus heißt, der Bot folgt von selbst nur noch bei Kanalwechseln auf
-demselben Server. Ein neuer Start in der App oder `/join` holt ihn weiterhin auf jeden Server.
+**Follow servers** (manager only, button under `/relay`, applies to everyone, on by default): off means the bot only follows by itself when the channel changes on
+the same server. A new start in the app or `/join` still brings it to any server.
 
-Es gibt **nur eine Sprachverbindung**:
-- Während jemand sendet, werden andere abgewiesen; **nur der Verwalter kann übernehmen** (nur wenn er selbst in einem Sprachkanal ist).
-- Sendet niemand, bekommt den Bot, wer als Nächstes startet oder `/join` ausführt. Er folgt immer nur dieser Person.
-- Fremde Kanalnamen und Messwerte sieht man nicht. `/relay` und `/status` zeigen aber, wer den Bot gerade belegt.
+There is **only one voice connection**:
+- While someone is sending, others are turned away; **only the manager can take over** (only if they are in a voice channel themselves).
+- If nobody is sending, the bot goes to whoever starts next or runs `/join`. It follows only that person.
+- Other people's channel names and measurements are not shown. `/relay` and `/status` do show who currently occupies the bot.
 
-## 3. Reverse Proxy
+## 3. Reverse proxy
 
-Der Bot spricht unverschlüsselt und gehört **hinter einen Proxy mit TLS**; er muss WebSockets durchreichen. Es genügt der Pfad `/relay`
-(optional `/health`). Läuft der Proxy auf demselben Server, bleibt `BIND_IP=127.0.0.1`; sonst die private Adresse eintragen (z. B. die NetBird-Adresse),
-**nicht** `0.0.0.0`.
+The bot speaks plain text and belongs **behind a proxy with TLS**; it must pass WebSockets through. The path `/relay` is enough
+(optionally `/health`). If the proxy runs on the same server, keep `BIND_IP=127.0.0.1`; otherwise enter the private address (for example a VPN address),
+**not** `0.0.0.0`.
 
 Caddy:
 
-    musik.example.org {
+    music.example.org {
         reverse_proxy 127.0.0.1:8790
     }
 
-nginx (innerhalb des `server`-Blocks mit TLS):
+nginx (inside the `server` block with TLS):
 
     location /relay {
         proxy_pass http://127.0.0.1:8790;
@@ -87,109 +91,115 @@ nginx (innerhalb des `server`-Blocks mit TLS):
         proxy_read_timeout 1h;
     }
 
-Dem Zertifikat muss Windows vertrauen. Bei einer eigenen Zertifizierungsstelle deren Stammzertifikat in Windows installieren (die App nutzt den
-Windows-Zertifikatsspeicher). `PUBLIC_URL=wss://…/relay` in `.env` zeigt die Adresse bei `/pair` mit an.
+The certificate must be trusted by the computer running the app. With your own certificate authority, install its root certificate in the system
+certificate store (the app uses it). `PUBLIC_URL=wss://…/relay` in `.env` shows the address together with the code on `/pair`.
 
-## 4. Companion-App unter Windows bauen
+## 4. Build the companion app
 
-Voraussetzungen:
-- **Windows 11** (die Aufnahme einzelner Programme ist laut Microsoft ab Build 20348 unterstützt; Windows 10 liegt darunter und ist ungetestet)
-- [Rust](https://rustup.rs) (Standard: MSVC)
-- Visual Studio Build Tools mit **„Desktopentwicklung mit C++“**
-- **CMake** im PATH (`winget install Kitware.CMake`), für den Opus-Codec. LLVM wird nicht gebraucht.
-- WebView2 (bei Windows 11 vorhanden)
-- [Bun](https://bun.sh) im PATH, für die Oberfläche (`winget install Oven-sh.Bun`)
-- [Go](https://go.dev/dl) ab 1.26 im PATH, für den Bot (`winget install GoLang.Go`)
+Requirements on **Windows**:
+- **Windows 11** (capturing single programs is supported by Microsoft from build 20348; Windows 10 is below that and untested)
+- [Rust](https://rustup.rs) (default: MSVC)
+- Visual Studio Build Tools with **"Desktop development with C++"**
+- **CMake** on the PATH (`winget install Kitware.CMake`), for the Opus codec. LLVM is not needed.
+- WebView2 (included in Windows 11)
+- [Bun](https://bun.sh) on the PATH, for the interface (`winget install Oven-sh.Bun`)
+- [Go](https://go.dev/dl) 1.26 or later on the PATH, for the bot (`winget install GoLang.Go`)
 
-Dann:
+On **macOS** (14.4 or later, Apple Silicon) see [docs/MACOS.md](docs/MACOS.md).
+
+Then:
 
     cargo install tauri-cli --version "^2" --locked
     cd app\src-tauri
-    cargo tauri build          # Installer: app\target\release\bundle\nsis\
-    cargo tauri dev            # zum Entwickeln
+    cargo tauri build          # installer: app\target\release\bundle\nsis\
+    cargo tauri dev            # for development
 
-Die Oberfläche (`app/ui`: Vite, React, Tailwind, shadcn/ui; Theme aus harnessey) baut Tauri dabei selbst. Wer ohne `cargo tauri` baut oder prüft, führt
-vorher einmal `bun install && bun run build` in `app/ui` aus, denn der Rust-Teil bettet `app/ui/dist` ein. Außerdem muss das Beiprogramm da sein
-(`app/src-tauri/binaries/`; `go run ./tools/sidecar` in `bot/` baut es für den eigenen Rechner, zum reinen Prüfen eines fremden Ziels genügt eine leere Datei
-mit dem passenden Namen).
+Tauri builds the interface itself (`app/ui`: Vite, React, Tailwind, shadcn/ui). If you build or check without `cargo tauri`, run
+`bun install && bun run build` in `app/ui` once first, because the Rust part embeds `app/ui/dist`. The sidecar program must also exist
+(`app/src-tauri/binaries/`; `go run ./tools/sidecar` in `bot/` builds it for your own machine; to merely check a foreign target an empty file
+with the right name is enough).
 
-**Mit Build-Skript** (vom Projektordner aus, Windows und macOS):
+**With the build script** (from the project folder, Windows and macOS):
 
     bun tools/build-app.ts         # → build/
 
-In `build/` liegen danach der Installer (Windows) bzw. App und DMG (macOS) **und die beiden Programme einzeln**: `relay-companion` und
-`relay-bot` (unter Windows mit `.exe`). Liegen beide im selben Ordner, findet die App ihren Bot auch ohne Installation. Einzeln fehlt, was der Installer
-erledigt: Unter Windows muss WebView2 vorhanden sein (bei Windows 11 dabei), der Bot allein braucht eine `.env` und die Angaben `ENV_FILE` und `DATA_DIR`
-(siehe `start-bot.cmd` des Installers: er schreibt genau diese). Unter macOS ist für die Freigabe zur Tonaufnahme die `.app` der richtige Weg. Zusätzliche Angaben gehen an `cargo tauri build` weiter.
+`build/` then holds the installer (Windows) or the app and DMG (macOS) **and both programs separately**: `relay-companion` and
+`relay-bot` (with `.exe` on Windows). If both are in the same folder, the app finds its bot even without installing. Used separately, what the installer
+does is missing: on Windows WebView2 must be present (it comes with Windows 11), and the bot alone needs an `.env` and the settings `ENV_FILE` and `DATA_DIR`
+(see the installer's `start-bot.cmd`: it writes exactly these). On macOS the `.app` is the right way, because of the permission for audio capture. Additional arguments are passed on to `cargo tauri build`.
 
-**Teile im Windows-Installer.** Auf der Seite „Komponenten“ wählst du **Companion-App** und **Discord-Bot**, mindestens eines davon. Updates und eine
-erneute Installation behalten die Wahl; abgewählte Teile werden entfernt. Unbeaufsichtigt: `/S`, dazu `/NOBOT` oder `/NOAPP`. Der Download ist immer gleich
-groß, nur die Installation unterscheidet sich.
-- **Nur App:** zum Betrieb mit einem Bot auf einem Server. „eigener bot“ zeigt dann, wie man ihn nachinstalliert.
-- **Nur Bot:** Startmenü → **„Discord Relay Bot“** (`start-bot.cmd`). Beim ersten Start entsteht eine `.env`, die im Editor aufgeht: `DISCORD_TOKEN` und
-  `DISCORD_OWNER_ID` eintragen, speichern, Editor schließen. Der Bot läuft, solange das Fenster offen ist (kein Autostart). Voreingestellt hört er nur auf
-  diesem Rechner (`ws://127.0.0.1:8790/relay`); für andere Geräte braucht es einen Reverse Proxy mit TLS. `.env` und Daten (`bot-data/`) liegen im
-  Installationsordner; die Deinstallation löscht sie nur mit dem Häkchen zum Löschen der App-Daten.
+**Parts of the Windows installer.** On the "Components" page you choose **companion app** and **Discord bot**, at least one of them. Updates and a
+reinstall keep the choice; deselected parts are removed. Unattended: `/S`, plus `/NOBOT` or `/NOAPP`. The download is always the same
+size, only the installation differs.
+- **App only:** for use with a bot on a server. The "eigener bot" (own bot) tab then shows how to install it later.
+- **Bot only:** Start menu → **"Discord Relay Bot"** (`start-bot.cmd`). On first start an `.env` is created and opens in the editor: enter `DISCORD_TOKEN` and
+  `DISCORD_OWNER_ID`, save, close the editor. The bot runs as long as the window is open (no autostart). By default it listens only on
+  this computer (`ws://127.0.0.1:8790/relay`); other devices need a reverse proxy with TLS. `.env` and data (`bot-data/`) are in the
+  installation folder; uninstalling deletes them only with the checkbox for deleting app data.
 
-Dafür benutzt der Installer eine angepasste Kopie von Tauris NSIS-Vorlage (`app/src-tauri/windows/installer.nsi`, Stand Tauri-CLI **2.12.6**, eigene Stellen
-mit „RELAY“ markiert). **Mit einer anderen Version der Tauri-CLI** die dortige Vorlage holen und diese Stellen übertragen.
+For this the installer uses an adapted copy of Tauri's NSIS template (`app/src-tauri/windows/installer.nsi`, based on Tauri CLI **2.12.6**, own parts
+marked "RELAY"). **With a different Tauri CLI version** fetch that version's template and carry these parts over.
 
-Der Installer ist **nicht signiert**: Windows SmartScreen warnt beim ersten Start.
+The installer is **not signed**: Windows SmartScreen warns on first start.
 
-### Eigener Bot in der App (ohne Server)
-Beim Einrichten statt „server-adresse“ den Reiter **„eigener bot“** wählen. Die App startet dann den mitgelieferten Bot auf deinem Rechner; er läuft nur,
-solange die App läuft, und braucht weder Server noch Reverse Proxy.
+### Own bot in the app (without a server)
+When setting up, choose the tab **"eigener bot"** (own bot) instead of "server-adresse" (server address). The app then starts the bundled bot on your computer; it runs only
+while the app runs and needs neither a server nor a reverse proxy.
 
-1. <https://discord.com/developers/applications> → **New Application** → **Bot** → **Reset Token** und kopieren. „Privileged Gateway Intents“ sind nicht nötig.
-   Nimm **nicht** den Token eines Bots, der schon anderswo läuft.
-2. In Discord den Entwicklermodus einschalten, Rechtsklick auf dich → **Benutzer-ID kopieren**.
-3. Beides in der App eingeben. Der Token liegt im Schlüsselspeicher des Systems.
-4. **Einstellungen → verbindung → einladen** öffnet den Link im Browser (das Symbol daneben kopiert ihn); lade den Bot auf deinen Server ein. Dort kannst du den Bot auch anhalten („bot stoppen“) und wieder starten; „Start“ im Player und der nächste Programmstart starten ihn ebenfalls.
+1. <https://discord.com/developers/applications> → **New Application** → **Bot** → **Reset Token** and copy it. "Privileged Gateway Intents" are not needed.
+   Do **not** use the token of a bot that is already running elsewhere.
+2. Turn on developer mode in Discord, right-click yourself → **Copy User ID**.
+3. Enter both in the app. The token is kept in the system's secret store.
+4. **Settings → "verbindung" (connection) → "einladen" (invite)** opens the link in the browser (the icon next to it copies it); invite the bot to your server. There you can also stop the bot ("bot stoppen") and start it again; "Start" in the player and the next program start start it as well.
 
-Koppeln musst du nichts; `/pair` ist bei diesem Bot gesperrt. Unter `/relay` fehlen deshalb „Koppeln“, „Entkoppeln“ und „Benutzer verwalten“ (andere Geräte erreichen den Bot nicht), „Serverfolgen“ bleibt. Das Feld „Betrieb“ zeigt, ob der Bot lokal oder über einen Server läuft.
+You do not have to pair anything; `/pair` is disabled for this bot. Under `/relay` "Koppeln" (pair), "Entkoppeln" (unpair) and "Benutzer verwalten" (manage users) are therefore missing (other devices cannot reach the bot), "Serverfolgen" (follow servers) stays. The field "Betrieb" (operation) shows whether the bot runs locally or through a server.
 
-## 5. Benutzen
+## 5. Use it
 
-1. Dem Bot per Direktnachricht `/pair` schicken → Adresse und Code in der App eingeben (Code: 5 Minuten, einmalig). Der Schlüssel liegt danach in der
-   Windows-Anmeldeinformationsverwaltung.
-2. Tonquelle wählen:
-   - **ein Programm** (samt Unterprozessen; bei Browsern alle Tabs). Die Liste zeigt Programme mit Ton auf allen aktiven Ausgabegeräten.
-   - **alles außer Discord**: kein Echo. Windows kann nur *ein* Programm ausschließen; Discord im Browser lässt sich so nicht ausnehmen.
-   - **gesamter PC-Ton**: samt Discord, das ergibt ein Echo.
-3. Optional **„hier stumm“** (nur bei einem einzelnen Programm): Solange der Bot spielt, stellt die App das Programm im Windows-Lautstärkemixer auf 0,1 %
-   (−60 dB, am PC praktisch unhörbar) und verstärkt die Aufnahme um denselben Betrag. Echtes Stummschalten geht nicht, weil dann auch die Aufnahme stumm ist.
-   Das gilt für das ganze Programm, bei Browsern also für alle Tabs und Fenster. Beim Stoppen, bei Verbindungsabbruch, Quellenwechsel und Beenden kommt die
-   alte Lautstärke zurück. Ziehst du den Regler währenddessen selbst hoch, verstärkt die App nicht mehr und lässt deine Einstellung stehen. Eine Sicherung
-   verhindert die Verstärkung, wenn die Aufnahme trotz Absenkung laut bleibt. Die alten Werte stehen vorher in `quiet.json` und werden nach einem Absturz beim
-   nächsten Start zurückgegeben (bleibt doch etwas leise oder stumm: Lautstärkemixer).
-4. Das Fenster hat eine feste Größe und eigene Knöpfe zum Minimieren und Schließen. **Schließen legt die App in den Infobereich**, sie sendet weiter. Dort:
-   Linksklick zeigt das Fenster, Rechtsklick das Menü (Fenster anzeigen, Start/Stopp, Kanal verlassen, **Beenden**). Ein zweiter Start holt nur das Fenster hervor.
-   Ein Klick auf den Verbindungsstatus unten links zeigt Puffer, Aussetzer und verworfene Pakete.
-   **Zwei Ansichten:** Das Orbit-Symbol in der Titelleiste (oder Einstellungen → darstellung → ansicht) wechselt zwischen **Player** und **Orb**. In der
-   Orb-Ansicht ist der Orb der Start-/Stopp-Knopf; Ring und Bewegung folgen dem gemessenen Pegel, daneben stehen Pegel, Puffer, Verluste und Bitrate.
-   Über das Reglersymbol in der Titelleiste erreichst du die Einstellungen: **darstellung** (Hell/Dunkel, Akzentfarbe) und **verbindung** (Server, Entkoppeln).
-   Der Punkt am Symbol zeigt den Stand: **grün** verbunden und im Sprachkanal, **gelb** verbunden ohne Sprachkanal, **rot** keine Verbindung.
-4. In einen Sprachkanal gehen → **start**. Der Bot kommt dazu. Nach **stopp** bleibt er 5 Minuten.
+1. Send `/pair` to the bot in a direct message → enter the address and the code in the app (code: 5 minutes, single use). The key is then kept in the
+   system's credential store.
+2. Choose the audio source:
+   - **one program** (including its child processes; with browsers all tabs). The list shows programs that play sound on any active output device.
+   - **everything except Discord**: no echo. Windows can exclude only *one* program; Discord in the browser cannot be left out this way.
+   - **all computer audio**: including Discord, which causes an echo.
+3. Optional **"hier stumm" (muted here)** (only for a single program): while the bot plays, the app sets the program in the Windows volume mixer to 0.1 %
+   (−60 dB, practically inaudible on the computer) and amplifies the capture by the same amount. A real mute is not possible because then the capture is silent too.
+   This applies to the whole program, so with browsers to all tabs and windows. On stopping, on a lost connection, when changing the source and on quitting the
+   old volume comes back. If you raise the slider yourself meanwhile, the app stops amplifying and keeps your setting. A safeguard
+   prevents the amplification if the capture stays loud despite the lowering. The old values are written to `quiet.json` first and are restored after a crash at the
+   next start (if something still stays quiet or muted: volume mixer).
+4. The window has a fixed size and its own buttons to minimise and close. **Closing puts the app into the notification area**, it keeps sending. There:
+   left click shows the window, right click the menu (show window, start/stop, leave channel, **quit**). A second start only brings the window forward.
+   A click on the connection status at the bottom left shows buffer, dropouts and dropped packets.
+   **Two views:** the orbit icon in the title bar (or Settings → "darstellung" (appearance) → "ansicht" (view)) switches between **player** and **orb**. In the
+   orb view the orb is the start/stop button; its ring and motion follow the measured level, next to it are level, buffer, losses and bitrate.
+   The slider icon in the title bar opens the settings: **"darstellung"** (appearance: light/dark, accent colour) and **"verbindung"** (connection: server, unpair).
+   The dot on the icon shows the state: **green** connected and in a voice channel, **yellow** connected without a voice channel, **red** no connection.
+5. Join a voice channel → **start**. The bot joins you. After **stop** it stays for 5 minutes.
 
-Verzögerung: Der Bot puffert etwa 120 ms gegen Netzschwankungen (höchstens 500 ms, dann wird Altes verworfen); dazu kommen Netz und Discord.
+Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
 
-## Rechtliches
+## Legal
 
-Viele Musik- und Videodienste erlauben in ihren Bedingungen nicht, ihre Inhalte an andere weiterzusenden. Prüfe das und die Regeln von Discord,
-bevor du fremde Inhalte teilst.
+Many music and video services do not allow their content to be forwarded to others in their terms. Check that and Discord's rules
+before you share content that is not yours.
 
-## Entwicklung und Tests
+## Development and tests
 
     cd bot && go vet ./... && go test -race ./...
-    cd app && cargo test                      # Kern (läuft auch unter Linux; braucht CMake)
-    cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # Windows-Teil von Linux aus prüfen
+    cd app && cargo test                      # core (also runs on Linux; needs CMake)
+    cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # check the Windows part from Linux
 
-`app/core/examples/probe.rs` verhält sich wie die App (mit Testton) und prüft einen laufenden Bot:
-`RELAY_URL=ws://127.0.0.1:8790/relay RELAY_CODE=<aus /pair> cargo run -p relay-core --example probe`
+`app/core/examples/probe.rs` behaves like the app (with a test tone) and checks a running bot:
+`RELAY_URL=ws://127.0.0.1:8790/relay RELAY_CODE=<from /pair> cargo run -p relay-core --example probe`
 
-## Stand und Grenzen
+## Status and limits
 
-Geprüft unter Linux: Bot und Relay (Tests), Opus und Taktung, App-Kern gegen den echten Relay und Audio-Player inklusive Neustart des Bots,
-Windows-Code mit Compiler und Linter (Ziel `x86_64-pc-windows-gnu`), Oberfläche (gebaut, mit der CSP der App) mit nachgestellter Tauri-Brücke.
-In Discord bestätigt: Sprachverbindung (`/test`) und der Betrieb mit der App.
-**Auf Windows noch zu prüfen:** „hier stumm“ (Lautstärke und Klang im Kanal, wie leise es am PC ist, kommt die alte Lautstärke zurück).
+Verified on Linux: bot and relay (tests), Opus and timing, app core against the real relay and the audio player including a restart of the bot,
+Windows code with compiler and linter (target `x86_64-pc-windows-gnu`), interface (built, with the app's CSP) against a simulated Tauri bridge.
+Confirmed in Discord: the voice connection (`/test`) and operation with the app.
+**Still to verify on Windows:** "hier stumm" (muted here): volume and sound in the channel, how quiet it is on the computer, whether the old volume comes back.
+
+## License
+
+[MIT](LICENSE)
