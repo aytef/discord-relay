@@ -48,7 +48,7 @@ pub fn check_owner_id(raw: &str) -> Result<String, String> {
     if (15..=22).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) {
         return Ok(id.into());
     }
-    Err("Deine Benutzer-ID besteht nur aus Ziffern (in Discord: Entwicklermodus an, Rechtsklick auf dich, „Benutzer-ID kopieren“).".into())
+    Err(crate::i18n::t("input.ownerId"))
 }
 
 /// Grobe Prüfung gegen Vertipper und das falsche Feld aus dem Entwicklerportal. Ob er stimmt, sagt erst Discord.
@@ -61,7 +61,7 @@ pub fn check_token(raw: &str) -> Result<String, String> {
     {
         return Ok(token.into());
     }
-    Err("Das sieht nicht nach einem Bot-Token aus. Im Entwicklerportal unter „Bot“ → „Reset Token“ kopieren (nicht „Client Secret“).".into())
+    Err(crate::i18n::t("input.token"))
 }
 
 pub struct Sidecar {

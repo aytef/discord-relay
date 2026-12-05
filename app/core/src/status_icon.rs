@@ -1,4 +1,5 @@
 //! Statuspunkt für das Symbol im Infobereich: das App-Symbol mit farbigem Punkt unten rechts.
+use crate::i18n::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Health {
@@ -27,11 +28,11 @@ impl Health {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Offline => "keine Verbindung",
-            Self::NoChannel => "verbunden, kein Sprachkanal",
-            Self::InChannel => "verbunden",
+            Self::Offline => t("health.offline"),
+            Self::NoChannel => t("health.noChannel"),
+            Self::InChannel => t("health.inChannel"),
         }
     }
 }

@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { accentSheet, isHex } from "@/lib/accent";
 
 export type Theme = "system" | "light" | "dark";
-export const THEMES: { id: Theme; label: string }[] = [{ id: "system", label: "system" }, { id: "light", label: "hell" }, { id: "dark", label: "dunkel" }];
+export const THEMES: Theme[] = ["system", "light", "dark"]; // labels: theme.<id> in the language files
 const KEY = "relay.theme";
 const listeners = new Set<() => void>();
 const read = (): Theme => { try { const v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : "system"; } catch { return "system"; } };

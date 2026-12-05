@@ -17,5 +17,5 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
-  "bundle": { "active": true, "targets": ["nsis"], "externalBin": ["binaries/relay-bot"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser", "template": "windows/installer.nsi" } } }
+  "bundle": { "active": true, "targets": ["nsis"], "externalBin": ["binaries/relay-bot"], "icon": ["icons/icon.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser", "template": "windows/installer.nsi", "languages": ["English", "German"] } } }
 }

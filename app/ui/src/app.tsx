@@ -9,24 +9,28 @@ import type { PlaybackProps } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { useMessageToast } from "@/lib/messages";
+import { useLanguage, resolveLanguage, t } from "@/i18n";
 import { invoke, useRelay, type AudioApp, type Snapshot } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 import { useView } from "@/lib/view";
 
 export function App() {
   useApplyTheme();
+  const { setting, language } = useLanguage(); // this render again on a change of language: every text below follows it
   const { state, error, setError, call } = useRelay();
   const [apps, setApps] = useState<AudioApp[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const paired = state?.paired ?? false;
   const { view, setView } = useView();
 
+  // tell the Rust side (tray menu, error messages, the own bot) which language is in use
+  useEffect(() => { void invoke("set_language", { setting, resolved: resolveLanguage(setting) }).catch(console.error); }, [setting, language]);
   const loadApps = useCallback(() => { invoke<AudioApp[]>("list_apps").then(setApps, (e) => setError(String(e))); }, [setError]);
   useEffect(() => { if (paired) loadApps(); }, [paired, loadApps]);
   useMessageToast("command", error);
   useMessageToast("link", state?.link.message);
-  // „Programm läuft gerade nicht“ ist kein Fehler (Wortlaut aus capture.rs)
-  useMessageToast("capture", state?.captureNote, state?.captureNote.startsWith("Das gewählte Programm läuft gerade nicht") ? "warning" : "error");
+  // "the program is not running right now" is no error (the Rust side says so with captureWaiting)
+  useMessageToast("capture", state?.captureNote, state?.captureWaiting ? "warning" : "error");
   useMessageToast("mute", state?.muteNote);
   // beide Ansichten bedienen dasselbe
   const playback = (current: Snapshot): PlaybackProps => ({
@@ -57,7 +61,7 @@ export function App() {
         ) : state && (
           <main className="page-enter p-3">
             <Player {...playback(state)} />
-            <Button id="leave" variant="outline" className="mt-2 w-full font-mono text-xs" disabled={!state.link.bot.channel} onClick={() => void call("leave")}>kanal verlassen</Button>
+            <Button id="leave" variant="outline" className="mt-2 w-full font-mono text-xs" disabled={!state.link.bot.channel} onClick={() => void call("leave")}>{t("app.leaveChannel")}</Button>
           </main>
         )}
       </div>

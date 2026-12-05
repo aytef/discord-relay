@@ -16,12 +16,14 @@ export type Snapshot = {
   about: About;
   local: LocalBot;
   localAvailable: boolean;
-  settings: { mode: Mode; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean };
+  settings: { mode: Mode; localOwnerId: string; serverUrl: string; selection: Selection | null; volume: number; bitrate: number; muteLocal: boolean; language: string };
   paired: boolean;
   link: { state: "offline" | "connecting" | "online" | "retrying"; message: string; bot: { streaming: boolean; channel: string | null; buffered: number; dropped: number; underruns: number } };
   streaming: boolean;
   level: number;
   captureNote: string;
+  /** The note only says the chosen program is not running: a hint, no error. */
+  captureWaiting: boolean;
   muteNote: string;
 };
 

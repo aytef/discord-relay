@@ -62,7 +62,7 @@ pub fn open_in_browser(url: &str) -> Result<(), String> {
             // abholen, damit unter macOS kein toter Prozess stehen bleibt
             std::thread::spawn(move || child.wait());
         })
-        .map_err(|e| format!("Browser lässt sich nicht öffnen: {e}"))
+        .map_err(|e| relay_core::i18n::tf("local.browserFailed", &[("error", &e.to_string())]))
 }
 
 pub fn spawn(owner_id: &str, data: PathBuf) -> Result<Sidecar, String> {
@@ -73,11 +73,13 @@ pub fn spawn(owner_id: &str, data: PathBuf) -> Result<Sidecar, String> {
         .env("RELAY_LOCAL", "1")
         .env("DISCORD_TOKEN", token)
         .env("DISCORD_OWNER_ID", owner_id)
-        .env("DATA_DIR", data);
+        .env("DATA_DIR", data)
+        // the bot answers in this language where it does not know the user's own (its presence, start errors)
+        .env("BOT_LANGUAGE", relay_core::i18n::language());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: kein Konsolenfenster
     }
-    Sidecar::spawn(command).map_err(|e| format!("Bot lässt sich nicht starten: {e}"))
+    Sidecar::spawn(command).map_err(|e| relay_core::i18n::tf("local.botStartFailed", &[("error", &e.to_string())]))
 }

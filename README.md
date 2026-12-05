@@ -13,7 +13,8 @@ Windows: program → companion app (capture, Opus) ──wss──▶ reverse pr
 | `app/src-tauri/`, `app/ui/` | Desktop app (Tauri): capture through WASAPI process loopback on Windows and Core Audio on macOS, plus the user interface |
 | `docs/` | Release notes |
 
-> **Note:** The app's interface is currently in German. Its labels are quoted below in their German wording, with the meaning in brackets.
+> **Note:** The app and the bot speak English and German (see [Languages](#languages)). The app's labels are quoted below in their English wording; in German the same labels
+> read "server-adresse", "eigener bot", "muted here" and so on.
 
 `DISCORD_OWNER_ID` is the **manager**. The manager can allow further users (see [Several users](#several-users)). Each user has exactly one paired device. The bot runs on
 **any number of servers**: it joins the voice channel you are in and follows you when you switch, also to another server.
@@ -32,7 +33,7 @@ Windows: program → companion app (capture, Opus) ──wss──▶ reverse pr
 
     cp .env.example .env && chmod 600 .env     # fill in
     docker compose up -d --build
-    docker compose logs -f                     # "Angemeldet als …" (logged in as …)
+    docker compose logs -f                     # "Logged in as …"
     curl http://127.0.0.1:8790/health          # ok
 
 Then in Discord: join a voice channel → **`/test`**. If you hear two tones, the connection and the encryption work.
@@ -49,13 +50,13 @@ Without Docker: see [The bot](#the-bot).
 
 ### Several users
 
-Only the manager, in the DM: **`/relay` → "Benutzer verwalten" (manage users)**. **Add** opens an input for a user name or user ID (the person
+Only the manager, in the DM: **`/relay` → "Manage users"**. **Add** opens an input for a user name or user ID (the person
 must be on a server with the bot; if only a nickname matches, you choose from the hits). Users are removed through the selection menu.
 At most 25 users, stored in `allowed.json` in the data folder. Allowed users use everything else like you: they pair their own app by DM
 (`/relay`) and need the companion app and network access to the relay address (for example your VPN if the address is private). If you withdraw access,
 their app is signed out immediately.
 
-**Status display** on the bot: green "Frei" (free), red "Besetzt: display name" (busy). Busy means someone is sending right now. **Everyone** on the bot's servers can see this.
+**Status display** on the bot: green "Free", red "Busy: display name". Busy means someone is sending right now. **Everyone** on the bot's servers can see this.
 
 **Invite the bot** (manager only, server operation only): the link button under `/relay` opens Discord's page to bring the bot to another server.
 
@@ -129,7 +130,7 @@ does is missing: on Windows WebView2 must be present (it comes with Windows 11),
 **Parts of the Windows installer.** On the "Components" page you choose **companion app** and **Discord bot**, at least one of them. Updates and a
 reinstall keep the choice; deselected parts are removed. Unattended: `/S`, plus `/NOBOT` or `/NOAPP`. The download is always the same
 size, only the installation differs.
-- **App only:** for use with a bot on a server. The "eigener bot" (own bot) tab then shows how to install it later.
+- **App only:** for use with a bot on a server. The "own bot" tab then shows how to install it later.
 - **Bot only:** Start menu → **"Discord Relay Bot"** (`start-bot.cmd`). On first start an `.env` is created and opens in the editor: enter `DISCORD_TOKEN` and
   `DISCORD_OWNER_ID`, save, close the editor. The bot runs as long as the window is open (no autostart). By default it listens only on
   this computer (`ws://127.0.0.1:8790/relay`); other devices need a reverse proxy with TLS. `.env` and data (`bot-data/`) are in the
@@ -141,16 +142,16 @@ marked "RELAY"). **With a different Tauri CLI version** fetch that version's tem
 The installer is **not signed**: Windows SmartScreen warns on first start.
 
 ### Own bot in the app (without a server)
-When setting up, choose the tab **"eigener bot"** (own bot) instead of "server-adresse" (server address). The app then starts the bundled bot on your computer; it runs only
+When setting up, choose the tab **"own bot"** instead of "server address". The app then starts the bundled bot on your computer; it runs only
 while the app runs and needs neither a server nor a reverse proxy.
 
 1. <https://discord.com/developers/applications> → **New Application** → **Bot** → **Reset Token** and copy it. "Privileged Gateway Intents" are not needed.
    Do **not** use the token of a bot that is already running elsewhere.
 2. Turn on developer mode in Discord, right-click yourself → **Copy User ID**.
 3. Enter both in the app. The token is kept in the system's secret store.
-4. **Settings → "verbindung" (connection) → "einladen" (invite)** opens the link in the browser (the icon next to it copies it); invite the bot to your server. There you can also stop the bot ("bot stoppen") and start it again; "Start" in the player and the next program start start it as well.
+4. **Settings → "connection" → "invite"** opens the link in the browser (the icon next to it copies it); invite the bot to your server. There you can also stop the bot ("stop bot") and start it again; "Start" in the player and the next program start start it as well.
 
-You do not have to pair anything; `/pair` is disabled for this bot. Under `/relay` "Koppeln" (pair), "Entkoppeln" (unpair) and "Benutzer verwalten" (manage users) are therefore missing (other devices cannot reach the bot), "Serverfolgen" (follow servers) stays. The field "Betrieb" (operation) shows whether the bot runs locally or through a server.
+You do not have to pair anything; `/pair` is disabled for this bot. Under `/relay` "Pair", "Unpair" and "Manage users" are therefore missing (other devices cannot reach the bot), "Follow servers" stays. The field "Operation" shows whether the bot runs locally or through a server.
 
 ### Release packages
 
@@ -174,7 +175,7 @@ There is no Linux companion app: capturing a single program's audio needs WASAPI
    - **one program** (including its child processes; with browsers all tabs). The list shows programs that play sound on any active output device.
    - **everything except Discord**: no echo. Windows can exclude only *one* program; Discord in the browser cannot be left out this way.
    - **all computer audio**: including Discord, which causes an echo.
-3. Optional **"hier stumm" (muted here)** (only for a single program): while the bot plays, the app sets the program in the Windows volume mixer to 0.1 %
+3. Optional **"muted here"** (only for a single program): while the bot plays, the app sets the program in the Windows volume mixer to 0.1 %
    (−60 dB, practically inaudible on the computer) and amplifies the capture by the same amount. A real mute is not possible because then the capture is silent too.
    This applies to the whole program, so with browsers to all tabs and windows. On stopping, on a lost connection, when changing the source and on quitting the
    old volume comes back. If you raise the slider yourself meanwhile, the app stops amplifying and keeps your setting. A safeguard
@@ -183,13 +184,32 @@ There is no Linux companion app: capturing a single program's audio needs WASAPI
 4. The window has a fixed size and its own buttons to minimise and close. **Closing puts the app into the notification area**, it keeps sending. There:
    left click shows the window, right click the menu (show window, start/stop, leave channel, **quit**). A second start only brings the window forward.
    A click on the connection status at the bottom left shows buffer, dropouts and dropped packets.
-   **Two views:** the orbit icon in the title bar (or Settings → "darstellung" (appearance) → "ansicht" (view)) switches between **player** and **orb**. In the
+   **Two views:** the orbit icon in the title bar (or Settings → "appearance" → "view") switches between **player** and **orb**. In the
    orb view the orb is the start/stop button; its ring and motion follow the measured level, next to it are level, buffer, losses and bitrate.
-   The slider icon in the title bar opens the settings: **"darstellung"** (appearance: light/dark, accent colour) and **"verbindung"** (connection: server, unpair).
+   The slider icon in the title bar opens the settings: **"appearance"** (view, theme, language, accent colour) and **"connection"** (server, unpair).
    The dot on the icon shows the state: **green** connected and in a voice channel, **yellow** connected without a voice channel, **red** no connection.
 5. Join a voice channel → **start**. The bot joins you. After **stop** it stays for 5 minutes.
 
 Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
+
+## Languages
+
+The app and the bot speak **English** and **German**. A new language is one file in each of three places; nothing else has to change.
+
+| Part | File | How it picks the language |
+|---|---|---|
+| App interface | `app/ui/src/i18n/locales/<code>.json` | Settings → "appearance" → "language": automatic (the language of the system) or a fixed one |
+| App tray menu and messages | `app/core/locales/<code>.json` | follows the interface (it tells the Rust side) |
+| Bot | `bot/internal/i18n/locales/<code>.json` | each user sees the language of their own Discord client; `BOT_LANGUAGE` in `.env` is the default where that is unknown (the "Free"/"Busy" status) |
+| Windows installer | `LangString` lines in `app/src-tauri/windows/installer.nsi` and `"languages"` in `tauri.conf.json` | the language of Windows |
+
+**Adding a language, for example French (`fr`):**
+
+1. Copy `en.json` to `fr.json` in the three folders above and translate the values. Keep the keys and the `{placeholders}`. `"_name"` is the language's name in itself ("Français"); in the bot's file `"_discord"` lists the Discord locales it serves (`["fr"]`).
+2. Run the checks: `bun run build` in `app/ui` (`scripts/check-locales.ts` fails on a missing key), `cargo test -p relay-core`, `go test ./...` in `bot/`. The tests compare every file with `en.json`.
+3. For the installer add the `LangString` lines for `LANG_FRENCH` and `"French"` to `"languages"`.
+
+Files are found automatically (Vite's glob in the interface, `build.rs` in the app core, `go:embed` in the bot). A text missing in a language falls back to English.
 
 ## The bot
 
@@ -230,8 +250,10 @@ One WebSocket connection on `/relay`, through the reverse proxy with TLS (`wss:/
 
 | App → bot | Reply |
 |---|---|
-| `{"type":"pair","version":1,"code":"ABCD-EFGH"}` | `{"type":"paired","token":"…"}`, then `ready` |
-| `{"type":"hello","version":1,"token":"…"}` | `ready` |
+| `{"type":"pair","version":1,"code":"ABCD-EFGH","lang":"en"}` | `{"type":"paired","token":"…"}`, then `ready` |
+| `{"type":"hello","version":1,"token":"…","lang":"en"}` | `ready` |
+
+`lang` is optional: it is the language of the app, and the bot answers texts for the user (the message of an `error`) in it.
 
 The key is never part of the address (proxies log addresses). Requests with an `Origin` header (browsers) are rejected.
 
@@ -293,7 +315,7 @@ before you share content that is not yours.
 Verified on Linux: bot and relay (tests), Opus and timing, app core against the real relay and the audio player including a restart of the bot,
 Windows code with compiler and linter (target `x86_64-pc-windows-gnu`), interface (built, with the app's CSP) against a simulated Tauri bridge.
 Verified in Discord with the Go bot: slash commands, embeds, user management, status display, playback from the app, following across channel and server changes.
-Verified on Windows: "hier stumm" (muted here), including volume and sound in the channel and the restore of the old volume.
+Verified on Windows: "muted here", including volume and sound in the channel and the restore of the old volume.
 
 ## Support
 

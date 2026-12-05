@@ -12,8 +12,8 @@ services:
       DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?set it in .env}
       PUBLIC_URL: ${PUBLIC_URL:-}
       PORT: "8790"
-      # 1 = additionally log the steps of the voice encryption (without values)
       BOT_LANGUAGE: ${BOT_LANGUAGE:-}
+      # 1 = additionally log the steps of the voice encryption (without values)
       RELAY_DEBUG: ${RELAY_DEBUG:-}
     ports:
       - "${BIND_IP:-127.0.0.1}:${PORT:-8790}:8790"

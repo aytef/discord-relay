@@ -2,22 +2,13 @@
 import { useRef, useState, type ReactElement } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { t } from "@/i18n";
 import { IS_MAC } from "@/lib/platform";
 import type { AudioApp, Selection, Snapshot } from "@/lib/relay";
 import { cn } from "@/lib/utils";
 
-const QUALITY = [
-  { value: 64, label: "64 kbit/s · sparsam" },
-  { value: 96, label: "96 kbit/s" },
-  { value: 128, label: "128 kbit/s · standard" },
-  { value: 192, label: "192 kbit/s" },
-];
-const HINT = {
-  app: "Nur der Ton dieses Programms. Bei Browsern: alle Tabs dieses Browsers.",
-  allExceptDiscord: "Alles außer der Discord-App, auch Benachrichtigungen. Discord im Browser lässt sich nicht ausschließen.",
-  all: "Wirklich alles, auch die Stimmen aus Discord: das ergibt im Kanal ein Echo.",
-};
-export const NO_APPS = "Fehlt ein Programm: dort kurz etwas abspielen und die Liste neu laden.";
+const QUALITY = [64, 96, 128, 192] as const;
+const hint = (kind: Selection["kind"]) => t(kind === "app" ? "hint.app" : kind === "allExceptDiscord" ? "hint.allExceptDiscord" : "hint.all");
 const appKey = (a: { pid: number; name: string }) => `app:${a.pid}:${a.name}`;
 
 export type PlaybackProps = {
@@ -40,9 +31,9 @@ export function SourceSelect({ selected, apps, onSelect, className }: { selected
     if (!match) { match = { name: selected.name, pid: selected.pid, playing: false }; list.push({ ...match, missing: true }); }
   }
   const items = [
-    ...list.map((a) => ({ value: appKey(a), label: `${a.playing ? "♪ " : ""}${a.name.replace(/\.exe$/i, "")}${list.filter((b) => b.name === a.name).length > 1 ? ` (${a.pid})` : ""}${a.missing ? " (spielt gerade nichts)" : ""}` })),
-    { value: "allExceptDiscord", label: "alles außer Discord" },
-    { value: "all", label: IS_MAC ? "gesamter Mac-Ton" : "gesamter PC-Ton" },
+    ...list.map((a) => ({ value: appKey(a), label: `${a.playing ? "♪ " : ""}${a.name.replace(/\.exe$/i, "")}${list.filter((b) => b.name === a.name).length > 1 ? ` (${a.pid})` : ""}${a.missing ? ` ${t("source.nothingPlaying")}` : ""}` })),
+    { value: "allExceptDiscord", label: t("source.allExceptDiscord") },
+    { value: "all", label: IS_MAC ? t("source.allMac") : t("source.allPc") },
   ];
   const value = !selected ? null : selected.kind === "app" ? appKey(match!) : selected.kind;
   const choose = (next: string | null) => {
@@ -52,7 +43,7 @@ export function SourceSelect({ selected, apps, onSelect, className }: { selected
   };
   return (
     <Select items={items} value={value} onValueChange={choose}>
-      <SelectTrigger id="source" aria-label="Tonquelle" title={selected ? HINT[selected.kind] : NO_APPS} className={cn("min-w-0 flex-1 font-mono text-xs", className)}><SelectValue placeholder="— tonquelle wählen —" /></SelectTrigger>
+      <SelectTrigger id="source" aria-label={t("source.label")} title={selected ? hint(selected.kind) : t("source.noApps")} className={cn("min-w-0 flex-1 font-mono text-xs", className)}><SelectValue placeholder={t("source.placeholder")} /></SelectTrigger>
       <SelectContent alignItemWithTrigger={false} className="max-h-72">
         {items.map((i) => <SelectItem key={i.value} value={i.value} className="font-mono text-xs">{i.label}</SelectItem>)}
       </SelectContent>
@@ -67,9 +58,9 @@ export function QualityMenu({ bitrate, onChange, trigger }: { bitrate: number; o
       <DropdownMenuTrigger render={trigger} />
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-mono text-[11px]" title="Was ankommt, begrenzt auch die Bitrate des Sprachkanals.">qualität</DropdownMenuLabel>
+          <DropdownMenuLabel className="font-mono text-[11px]" title={t("quality.limit")}>{t("quality.label")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={bitrate} onValueChange={(v) => onChange(Number(v))}>
-            {QUALITY.map((q) => <DropdownMenuRadioItem key={q.value} value={q.value} closeOnClick className="font-mono text-xs">{q.label}</DropdownMenuRadioItem>)}
+            {QUALITY.map((q) => <DropdownMenuRadioItem key={q} value={q} closeOnClick className="font-mono text-xs">{t(`quality.${q}`)}</DropdownMenuRadioItem>)}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
       </DropdownMenuContent>
@@ -86,7 +77,7 @@ export function useVolume(state: Snapshot, onAudio: PlaybackProps["onAudio"]) {
   return {
     percent,
     slider: {
-      label: "Lautstärke im Kanal", min: 0, max: 150, value: percent,
+      label: t("volume.inChannel"), min: 0, max: 150, value: percent,
       onValueChange: (v: number) => { latest.current = v; setDragged(v); void onAudio(v / 100, bitrate); },
       onValueCommitted: (v: number) => { void onAudio(v / 100, bitrate).then(() => { if (latest.current === v) setDragged(null); }); },
     },
@@ -99,6 +90,6 @@ export function muteInfo({ selection, muteLocal }: Snapshot["settings"]) {
   return {
     single,
     muted: single && muteLocal,
-    title: !single ? "Nur für ein einzelnes Programm" : IS_MAC ? "Am Mac stumm, im Kanal normal laut" : "Am PC fast unhörbar, im Kanal normal laut. Währenddessen die Lautstärke dieses Programms nicht verstellen.",
+    title: !single ? t("mute.single") : IS_MAC ? t("mute.mac") : t("mute.pc"),
   };
 }

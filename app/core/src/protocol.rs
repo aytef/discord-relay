@@ -1,4 +1,5 @@
 //! Nachrichten und Regeln aus dem Abschnitt „Protocol“ der README.
+use crate::i18n::t;
 use serde::{Deserialize, Serialize};
 
 pub const VERSION: u32 = 1;
@@ -6,8 +7,9 @@ pub const VERSION: u32 = 1;
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Outgoing<'a> {
-    Pair { version: u32, code: &'a str },
-    Hello { version: u32, token: &'a str },
+    /// `lang`: the language of the app; the bot answers in it (texts for the user such as errors)
+    Pair { version: u32, code: &'a str, lang: &'a str },
+    Hello { version: u32, token: &'a str, lang: &'a str },
     Start,
     Stop,
     Leave,
@@ -43,11 +45,11 @@ pub enum Incoming {
 }
 
 /// Nach diesen Schließcodes hat neu verbinden keinen Sinn; der Text sagt, was zu tun ist.
-pub fn final_reason(code: u16) -> Option<&'static str> {
+pub fn final_reason(code: u16) -> Option<String> {
     match code {
-        4000 => Some("App und Bot passen nicht zusammen (Protokoll). Bitte beide aktualisieren."),
-        4001 => Some("Nicht (mehr) gekoppelt oder falscher Code. Dem Bot per DM /pair schicken und neu koppeln."),
-        4002 => Some("Ein anderes Gerät hat die Verbindung übernommen."),
+        4000 => Some(t("proto.final.4000")),
+        4001 => Some(t("proto.final.4001")),
+        4002 => Some(t("proto.final.4002")),
         _ => None,
     }
 }
@@ -55,7 +57,7 @@ pub fn final_reason(code: u16) -> Option<&'static str> {
 /// Nur verschlüsselt (wss). Unverschlüsselt ausschließlich zum eigenen Rechner (Entwicklung).
 pub fn check_url(raw: &str) -> Result<String, String> {
     let mut url = url::Url::parse(raw.trim())
-        .map_err(|_| "Adresse ungültig, Beispiel: wss://musik.example.org/relay".to_string())?;
+        .map_err(|_| t("proto.badUrl"))?;
     let local = matches!(
         url.host_str(),
         Some("localhost") | Some("127.0.0.1") | Some("[::1]")
@@ -64,15 +66,12 @@ pub fn check_url(raw: &str) -> Result<String, String> {
         "wss" => {}
         "ws" if local => {}
         "ws" => {
-            return Err(
-                "Unverschlüsselt (ws://) ist nur für localhost erlaubt: bitte wss:// verwenden."
-                    .into(),
-            )
+            return Err(t("proto.insecure"))
         }
-        _ => return Err("Die Adresse muss mit wss:// beginnen.".into()),
+        _ => return Err(t("proto.mustBeWss")),
     }
     if url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
-        return Err("Adresse ungültig (kein Benutzer oder Passwort in der Adresse).".into());
+        return Err(t("proto.noCredentials"));
     }
     if url.path() == "/" {
         url.set_path("/relay");
@@ -116,10 +115,11 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Outgoing::Pair {
                 version: 1,
-                code: "AB"
+                code: "AB",
+                lang: "de"
             })
             .unwrap(),
-            r#"{"type":"pair","version":1,"code":"AB"}"#
+            r#"{"type":"pair","version":1,"code":"AB","lang":"de"}"#
         );
         let m: Incoming = serde_json::from_str(r#"{"type":"ready","streaming":false,"channel":null,"buffered":0,"dropped":0,"underruns":0}"#).unwrap();
         assert!(matches!(m, Incoming::Ready(s) if s == Status::default()));

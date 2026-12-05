@@ -93,7 +93,7 @@ impl Mixer for WindowsMixer {
         self.list().map_err(|e| e.to_string())
     }
     fn set_volume(&mut self, id: &str, volume: f32) -> Result<(), String> {
-        let session = self.volumes.get(id).ok_or("Sitzung nicht mehr da")?;
+        let session = self.volumes.get(id).ok_or_else(|| relay_core::i18n::t("mixer.sessionGone"))?;
         // SAFETY: gültige COM-Schnittstelle aus dem letzten Durchgang
         unsafe { session.SetMasterVolume(volume.clamp(0.0, 1.0), std::ptr::null()) }
             .map_err(|e| e.to_string())

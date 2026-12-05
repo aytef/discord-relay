@@ -158,9 +158,7 @@ impl<J: Journal> MuteKeeper<J> {
                 if let Err(e) = self.journal.save(&self.owed) {
                     self.owed.remove(&name);
                     self.seen.remove(&s.id);
-                    return Err(format!(
-                        "nicht leise gestellt, Merkdatei nicht schreibbar: {e}"
-                    ));
+                    return Err(crate::i18n::tf("mute.notQuiet", &[("error", &e.to_string())]));
                 }
             }
             mixer.set_volume(&s.id, QUIET)?;

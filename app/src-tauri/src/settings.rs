@@ -37,6 +37,8 @@ pub struct Settings {
     pub bitrate: u32,
     /// Die gewählte Quelle hier am PC unhörbar machen, solange sie gesendet wird.
     pub mute_local: bool,
+    /// Language of the interface: "auto" (follow the system) or a language code such as "de".
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -49,6 +51,7 @@ impl Default for Settings {
             volume: 1.0,
             bitrate: 128,
             mute_local: false,
+            language: "auto".into(),
         }
     }
 }

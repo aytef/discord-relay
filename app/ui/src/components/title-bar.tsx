@@ -1,4 +1,5 @@
 import { Minus, Orbit, Settings2, X } from "lucide-react";
+import { t } from "@/i18n";
 import { invoke } from "@/lib/relay";
 import { IS_MAC } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -27,11 +28,11 @@ export function TitleBar({ settingsOpen, onSettings, orb }: Props) {
         relay
       </h1>
       <div className="flex self-stretch">
-        {orb && <button type="button" id="view" className={cn(control, orb.on && "text-primary")} aria-pressed={orb.on} aria-label="Orb-Ansicht" title={orb.on ? "Zur Player-Ansicht" : "Zur Orb-Ansicht"} onClick={orb.toggle}><Orbit className="size-3.5" /></button>}
-        <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label="Einstellungen" title="Einstellungen" onClick={onSettings}><Settings2 className="size-3.5" /></button>
+        {orb && <button type="button" id="view" className={cn(control, orb.on && "text-primary")} aria-pressed={orb.on} aria-label={t("title.orbView")} title={orb.on ? t("title.toPlayer") : t("title.toOrb")} onClick={orb.toggle}><Orbit className="size-3.5" /></button>}
+        <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label={t("title.settings")} title={t("title.settings")} onClick={onSettings}><Settings2 className="size-3.5" /></button>
         {!IS_MAC && <>
-          <button type="button" id="minimize" className={control} aria-label="Minimieren" title="Minimieren" onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button>
-          <button type="button" id="close" className={cn(control, "hover:bg-destructive hover:text-white")} aria-label="In den Infobereich schließen" title="In den Infobereich schließen" onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
+          <button type="button" id="minimize" className={control} aria-label={t("title.minimize")} title={t("title.minimize")} onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button>
+          <button type="button" id="close" className={cn(control, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} title={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
         </>}
       </div>
     </header>

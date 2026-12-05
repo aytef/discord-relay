@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /** Wie die Wiedergabe aussieht: als Player-Karte oder als Orb. */
 export type View = "player" | "orb";
-export const VIEWS: { id: View; label: string }[] = [{ id: "player", label: "player" }, { id: "orb", label: "orb" }];
+export const VIEWS: View[] = ["player", "orb"]; // labels: view.<id> in the language files
 
 const KEY = "relay.view";
 const listeners = new Set<() => void>();

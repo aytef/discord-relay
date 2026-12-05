@@ -1,5 +1,5 @@
 ; Vorlage von Tauri (Stand: Tag tauri-cli-v2.12.6, crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi),
-; ergänzt um wählbare Komponenten: Companion-App und Discord-Bot. Alle eigenen Stellen sind mit „RELAY“ markiert.
+; ergänzt um wählbare Komponenten: Companion-App und Discord-Bot, in mehreren Sprachen. Alle eigenen Stellen sind mit „RELAY“ markiert.
 ; Beim Update der Tauri-CLI die neue Vorlage holen und diese Stellen übertragen.
 Unicode true
 ManifestDPIAware true
@@ -519,9 +519,22 @@ LangString choowHowToInstall 0 ""
 
 ; RELAY: die zwei wählbaren Teile. Sie enthalten selbst nichts; die versteckten Abschnitte fragen sie ab.
 !include Sections.nsh
-Section "Companion-App (Ton an den Bot senden)" SecRelayApp
+; RELAY: texts of the installer in every language listed under "languages" in tauri.conf.json. To add a language, add its
+; LangStrings here (LANG_<NAME>, the same name as in the list) and the language to that list.
+LangString RelayAppSection ${LANG_ENGLISH} "Companion app (send audio to the bot)"
+LangString RelayAppSection ${LANG_GERMAN} "Companion-App (Ton an den Bot senden)"
+LangString RelayBotSection ${LANG_ENGLISH} "Discord bot (relay-bot, also usable on its own with .env)"
+LangString RelayBotSection ${LANG_GERMAN} "Discord-Bot (relay-bot, auch allein nutzbar mit .env)"
+; ASCII only: cmd.exe shows them in an old code page
+LangString RelayCmdIntro ${LANG_ENGLISH} "Starts the Discord bot on its own (without the companion app). Closing the window ends it."
+LangString RelayCmdIntro ${LANG_GERMAN} "Startet den Discord-Bot allein (ohne die Companion-App). Fenster schliessen beendet ihn."
+LangString RelayCmdEdit ${LANG_ENGLISH} "Please enter DISCORD_TOKEN and DISCORD_OWNER_ID, save and close the editor."
+LangString RelayCmdEdit ${LANG_GERMAN} "Bitte DISCORD_TOKEN und DISCORD_OWNER_ID eintragen, speichern und den Editor schliessen."
+LangString RelayCmdEnded ${LANG_ENGLISH} "The bot has ended."
+LangString RelayCmdEnded ${LANG_GERMAN} "Der Bot wurde beendet."
+Section "$(RelayAppSection)" SecRelayApp
 SectionEnd
-Section "Discord-Bot (relay-bot, auch allein nutzbar mit .env)" SecRelayBot
+Section "$(RelayBotSection)" SecRelayBot
 SectionEnd
 
 !define RELAY_BOT_SHORTCUT "$SMPROGRAMS\${PRODUCTNAME} Bot.lnk"
@@ -576,29 +589,31 @@ FunctionEnd
 Function RelayWriteBotFiles
   FileOpen $0 "$INSTDIR\start-bot.cmd" w
   FileWrite $0 '@echo off$\r$\n'
-  FileWrite $0 'rem Startet den Discord-Bot allein (ohne die Companion-App). Fenster schliessen beendet ihn.$\r$\n'
+  FileWrite $0 'rem $(RelayCmdIntro)$\r$\n'
   FileWrite $0 'cd /d "%~dp0"$\r$\n'
   FileWrite $0 'if not exist ".env" ($\r$\n'
   FileWrite $0 '  copy "bot.env.example" ".env" >nul$\r$\n'
-  FileWrite $0 '  echo Bitte DISCORD_TOKEN und DISCORD_OWNER_ID eintragen, speichern und den Editor schliessen.$\r$\n'
+  FileWrite $0 '  echo $(RelayCmdEdit)$\r$\n'
   FileWrite $0 '  start /wait notepad ".env"$\r$\n'
   FileWrite $0 ')$\r$\n'
   FileWrite $0 'set "ENV_FILE=%~dp0.env"$\r$\n'
   FileWrite $0 'set "DATA_DIR=%~dp0bot-data"$\r$\n'
   FileWrite $0 'relay-bot.exe$\r$\n'
   FileWrite $0 'echo.$\r$\n'
-  FileWrite $0 'echo Der Bot wurde beendet.$\r$\n'
+  FileWrite $0 'echo $(RelayCmdEnded)$\r$\n'
   FileWrite $0 'pause$\r$\n'
   FileClose $0
 
   FileOpen $0 "$INSTDIR\bot.env.example" w
-  FileWrite $0 '# Einstellungen fuer den Bot ohne App. Als .env speichern. Den Token niemandem zeigen.$\r$\n'
-  FileWrite $0 '# Developer Portal -> deine Anwendung -> Bot -> Reset Token$\r$\n'
+  FileWrite $0 '# Settings for the bot without the app. Save as .env. Show the token to nobody.$\r$\n'
+  FileWrite $0 '# Developer Portal -> your application -> Bot -> Reset Token$\r$\n'
   FileWrite $0 'DISCORD_TOKEN=$\r$\n'
-  FileWrite $0 '# Deine Benutzer-ID (Discord: Entwicklermodus an, Rechtsklick auf dich, ID kopieren)$\r$\n'
+  FileWrite $0 '# Your user ID (Discord: turn on developer mode, right-click yourself, copy ID)$\r$\n'
   FileWrite $0 'DISCORD_OWNER_ID=$\r$\n'
-  FileWrite $0 '# Nur dieser Rechner: in der App ws://127.0.0.1:8790/relay eintragen. Fuer andere Geraete gehoert ein$\r$\n'
-  FileWrite $0 '# Reverse Proxy mit TLS davor (siehe README), dann hier PUBLIC_URL=wss://.../relay eintragen.$\r$\n'
+  FileWrite $0 '# This computer only: enter ws://127.0.0.1:8790/relay in the app. Other devices need a$\r$\n'
+  FileWrite $0 '# reverse proxy with TLS in front (see the README), then enter PUBLIC_URL=wss://.../relay here.$\r$\n'
+  FileWrite $0 '# Default language of the bot (de, en, ...); empty means English.$\r$\n'
+  FileWrite $0 'BOT_LANGUAGE=$\r$\n'
   FileWrite $0 'HOST=127.0.0.1$\r$\n'
   FileWrite $0 'PORT=8790$\r$\n'
   FileWrite $0 'PUBLIC_URL=ws://127.0.0.1:8790/relay$\r$\n'

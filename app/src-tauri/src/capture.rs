@@ -84,7 +84,7 @@ pub fn list_apps() -> Result<Vec<App>, String> {
         ))
     })
     .join()
-    .map_err(|_| "Programme konnten nicht gelesen werden".to_string())?
+    .map_err(|_| relay_core::i18n::t("capture.appsNotRead"))?
 }
 
 /// Welchen Prozess aufnehmen bzw. ausschließen? `None`: das gewählte Programm läuft gerade nicht.
@@ -192,9 +192,9 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
                         stream = Some((t, s));
                         note(String::new())
                     }
-                    Some((_, Err(e))) => note(format!("Aufnahme nicht möglich: {e}")),
+                    Some((_, Err(e))) => note(relay_core::i18n::tf("capture.failed", &[("error", &e.to_string())])),
                     None => {
-                        note("Das gewählte Programm läuft gerade nicht. Ich warte darauf.".into())
+                        note(relay_core::i18n::t("capture.appNotRunning"))
                     }
                 }
             }
@@ -205,7 +205,7 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
                 // Zeitüberschreitung heißt nur: gerade kein Ton
                 let _ = s.event.wait_for_event(10);
                 if let Err(e) = s.read(&mut bytes) {
-                    note(format!("Aufnahme unterbrochen: {e}"));
+                    note(relay_core::i18n::tf("capture.interrupted", &[("error", &e.to_string())]));
                     stream = None;
                     checked = None;
                     std::thread::sleep(Duration::from_millis(200));
@@ -235,7 +235,7 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
             if boost.gave_up() != warned {
                 warned = boost.gave_up();
                 note(if warned {
-                    "„hier stumm“ wirkt auf diesem PC nicht wie erwartet. Bitte ausschalten.".into()
+                    relay_core::i18n::t("capture.muteNotWorking")
                 } else {
                     String::new()
                 });

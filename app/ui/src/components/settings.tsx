@@ -3,16 +3,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import { About } from "@/components/about";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NO_LOCAL_BOT } from "@/components/pairing";
+import { noLocalBot } from "@/components/pairing";
+import { LANGUAGES, t, tn, useLanguage, type Key } from "@/i18n";
 import type { About as AboutInfo, LocalBot, Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { VIEWS, useView } from "@/lib/view";
 import { cn } from "@/lib/utils";
 
+const accentName = (hex: string) => { const preset = PRESETS.find((p) => p.hex === hex); return preset ? t(`accent.${preset.id}` as Key) : hex; };
 const swatch = "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border outline-offset-2";
 
-/** `[label]` in Akzentfarbe über einer Einstellung (wie im harnessey). */
+/** `[label]` in Akzentfarbe über einer Einstellung. */
 function Group({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-2.5">
@@ -27,42 +29,52 @@ function Appearance() {
   const { theme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
   const { view, setView } = useView();
+  const { setting, choose } = useLanguage();
   const own = accent !== null && !PRESETS.some((p) => p.hex === accent);
   return (
     <div className="space-y-5">
       {/* beide nebeneinander, damit alles in das feste Fenster passt */}
       <div className="flex gap-4">
-      <Group label="ansicht">
-        <div role="radiogroup" aria-label="Ansicht" className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
+      <Group label={t("settings.view")}>
+        <div role="radiogroup" aria-label={t("settings.viewLabel")} className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
           {VIEWS.map((v) => (
-            <button key={v.id} type="button" role="radio" aria-checked={view === v.id} onClick={() => setView(v.id)}
-              className={cn("cursor-pointer px-3 py-1.5", view === v.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{v.label}</button>
+            <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}
+              className={cn("cursor-pointer px-3 py-1.5", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t(`view.${v}`)}</button>
           ))}
         </div>
       </Group>
-      <Group label="theme">
-        <div role="radiogroup" aria-label="Theme" title="„system“ folgt der Einstellung deines Betriebssystems." className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
-          {THEMES.map((t) => (
-            <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)}
-              className={cn("cursor-pointer px-3 py-1.5", theme === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t.label}</button>
+      <Group label={t("settings.theme")}>
+        <div role="radiogroup" aria-label={t("settings.themeLabel")} title={t("settings.themeSystemHint")} className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
+          {THEMES.map((id) => (
+            <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}
+              className={cn("cursor-pointer px-3 py-1.5", theme === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t(`theme.${id}`)}</button>
           ))}
         </div>
       </Group>
       </div>
-      <Group label="akzentfarbe" aside={accent === null ? "lila (standard)" : PRESETS.find((p) => p.hex === accent)?.name ?? accent}>
-        <div role="radiogroup" aria-label="Akzentfarbe" className="flex flex-wrap items-center gap-3">
+      <Group label={t("settings.language")}>
+        <div role="radiogroup" aria-label={t("settings.languageLabel")} className="flex flex-wrap overflow-hidden rounded-sm border font-mono text-xs">
+          {[{ code: "auto", name: t("settings.languageAuto") }, ...LANGUAGES].map((l) => (
+            <button key={l.code} type="button" role="radio" aria-checked={setting === l.code} onClick={() => choose(l.code)}
+              className={cn("cursor-pointer px-3 py-1.5", setting === l.code ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{l.name}</button>
+          ))}
+        </div>
+      </Group>
+      <Group label={t("settings.accent")} aside={accent === null ? t("settings.purpleDefault") : accentName(accent)}>
+        <div role="radiogroup" aria-label={t("settings.accentLabel")} className="flex flex-wrap items-center gap-3">
           {PRESETS.map((p) => {
             const on = accent === p.hex;
+            const name = t(`accent.${p.id}` as Key);
             return (
-              <button key={p.name} type="button" role="radio" aria-checked={on} aria-label={p.name} title={p.name} onClick={() => setAccent(p.hex)}
+              <button key={p.id} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => setAccent(p.hex)}
                 style={{ background: p.hex ? css(accentColors(p.hex).light) : DEFAULT_ACCENT }} className={cn(swatch, on && "outline-2 outline-primary")}>
                 {on && <Check className="size-4 text-white" />}
               </button>
             );
           })}
-          <label title="eigene farbe" className={cn(swatch, "overflow-hidden", own && "outline-2 outline-primary")} style={own ? { background: css(accentColors(accent).light) } : undefined}>
+          <label title={t("settings.accentOwn")} className={cn(swatch, "overflow-hidden", own && "outline-2 outline-primary")} style={own ? { background: css(accentColors(accent).light) } : undefined}>
             <Pipette className={cn("size-4", own ? "text-white" : "text-muted-foreground")} />
-            <input type="color" aria-label="Eigene Farbe wählen" value={accent ?? DEFAULT_ACCENT} onChange={(e) => setAccent(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+            <input type="color" aria-label={t("settings.accentPick")} value={accent ?? DEFAULT_ACCENT} onChange={(e) => setAccent(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
           </label>
         </div>
       </Group>
@@ -85,8 +97,6 @@ function Confirm({ id, label, question, onConfirm }: { id: string; label: string
   );
 }
 
-const LOCAL_STATE = { stopped: "angehalten", starting: "startet …", running: "läuft", error: "fehler" };
-
 function LocalConnection({ bot, onRestart, onStop, onInvite, onRemove }: { bot: LocalBot; onRestart: () => void; onStop: () => void; onInvite: () => void; onRemove: () => void }) {
   const [copied, setCopied] = useState(false);
   // der Haken verschwindet von selbst wieder
@@ -98,37 +108,37 @@ function LocalConnection({ bot, onRestart, onStop, onInvite, onRemove }: { bot: 
   const on = bot.state === "starting" || bot.state === "running";
   return (
     <div className="space-y-3">
-      <Group label="eigener bot" aside={<span id="local-state">{LOCAL_STATE[bot.state]}</span>}>
+      <Group label={t("local.group")} aside={<span id="local-state">{t(`local.state.${bot.state}`)}</span>}>
         <p id="local-bot" className="text-xs break-words text-muted-foreground select-text">
-          {bot.state === "running" ? `${bot.bot} · auf ${bot.servers} Server${bot.servers === 1 ? "" : "n"}` : bot.message || (on ? "Läuft nur, solange die App offen ist." : "Der Bot läuft gerade nicht. Beim nächsten Programmstart startet er wieder.")}
+          {bot.state === "running" ? tn("local.running", bot.servers, { bot: bot.bot }) : bot.message || (on ? t("local.onlyWhileOpen") : t("local.notRunning"))}
         </p>
         {bot.invite && (
           <div className="flex gap-2">
             <p id="invite" className="min-w-0 flex-1 truncate rounded-sm border px-3 py-1.5 font-mono text-[11px] select-text">{bot.invite}</p>
-            <Button id="copy-invite" variant="outline" size="icon" aria-label={copied ? "Link kopiert" : "Einladungslink kopieren"} title={copied ? "Link kopiert" : "Einladungslink kopieren"}
+            <Button id="copy-invite" variant="outline" size="icon" aria-label={copied ? t("local.copied") : t("local.copy")} title={copied ? t("local.copied") : t("local.copy")}
               onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button>
-            <Button id="open-invite" variant="outline" className="font-mono text-xs" title="Im Browser öffnen, um den Bot auf einen Server einzuladen" onClick={onInvite}><ExternalLink />einladen</Button>
+            <Button id="open-invite" variant="outline" className="font-mono text-xs" title={t("local.openTitle")} onClick={onInvite}><ExternalLink />{t("local.invite")}</Button>
           </div>
         )}
       </Group>
       <div className="flex gap-2">
-        <Button id="restart" variant="outline" className="flex-1 font-mono text-xs" onClick={onRestart}>{on ? "bot neu starten" : "bot starten"}</Button>
-        {on && <Button id="stop-bot" variant="outline" className="flex-1 font-mono text-xs" onClick={onStop}>bot stoppen</Button>}
+        <Button id="restart" variant="outline" className="flex-1 font-mono text-xs" onClick={onRestart}>{on ? t("local.restart") : t("local.start")}</Button>
+        {on && <Button id="stop-bot" variant="outline" className="flex-1 font-mono text-xs" onClick={onStop}>{t("local.stop")}</Button>}
       </div>
-      <Confirm id="unpair" label="eigenen bot entfernen" question="wirklich? der token wird gelöscht" onConfirm={onRemove} />
+      <Confirm id="unpair" label={t("local.remove")} question={t("local.removeConfirm")} onConfirm={onRemove} />
     </div>
   );
 }
 
-const MODES: { id: Mode; label: string }[] = [{ id: "remote", label: "server-adresse" }, { id: "local", label: "eigener bot" }];
+const MODES: { id: Mode; label: Key }[] = [{ id: "remote", label: "pair.tabServer" }, { id: "local", label: "pair.tabOwn" }];
 
 /** Zwischen beiden Arten wechseln; die Einrichtung der anderen bleibt gespeichert. */
 function ModeSwitch({ mode, onSwitch }: { mode: Mode; onSwitch: (mode: Mode) => void }) {
   return (
-    <div role="radiogroup" aria-label="Welcher Bot" title="Wechseln entfernt nichts: beide Einrichtungen bleiben gespeichert." className="flex overflow-hidden rounded-sm border font-mono text-xs">
+    <div role="radiogroup" aria-label={t("mode.label")} title={t("mode.hint")} className="flex overflow-hidden rounded-sm border font-mono text-xs">
       {MODES.map((m) => (
         <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => mode !== m.id && onSwitch(m.id)}
-          className={cn("flex-1 cursor-pointer px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", mode === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{m.label}</button>
+          className={cn("flex-1 cursor-pointer px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", mode === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t(m.label)}</button>
       ))}
     </div>
   );
@@ -138,12 +148,12 @@ function ModeSwitch({ mode, onSwitch }: { mode: Mode; onSwitch: (mode: Mode) => 
 function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () => void }) {
   return (
     <div className="space-y-3">
-      <Group label="server">
+      <Group label={t("conn.server")}>
         <p id="server" className="rounded-sm border px-3 py-2 font-mono text-xs break-all select-text">{serverUrl}</p>
       </Group>
-      <Group label="kopplung">
-        <p className="text-xs text-muted-foreground">Zum erneuten Koppeln brauchst du einen neuen Code: dem Bot per Direktnachricht /pair schicken.</p>
-        <Confirm id="unpair" label="entkoppeln" question="wirklich entkoppeln?" onConfirm={onUnpair} />
+      <Group label={t("conn.pairing")}>
+        <p className="text-xs text-muted-foreground">{t("conn.newCode")}</p>
+        <Confirm id="unpair" label={t("conn.unpair")} question={t("conn.unpairConfirm")} onConfirm={onUnpair} />
       </Group>
     </div>
   );
@@ -156,11 +166,11 @@ export function Settings({ about, onRepository, localAvailable, paired, mode, on
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button id="done" variant="ghost" size="icon" aria-label="Zurück" title="Zurück" onClick={onDone}><ArrowLeft /></Button>
+        <Button id="done" variant="ghost" size="icon" aria-label={t("settings.back")} title={t("settings.back")} onClick={onDone}><ArrowLeft /></Button>
         <TabsList className="flex-1">
-          <TabsTrigger value="appearance" className="font-mono text-xs">darstellung</TabsTrigger>
-          <TabsTrigger value="connection" className="font-mono text-xs">verbindung</TabsTrigger>
-          <TabsTrigger value="info" className="font-mono text-xs">info</TabsTrigger>
+          <TabsTrigger value="appearance" className="font-mono text-xs">{t("settings.tabAppearance")}</TabsTrigger>
+          <TabsTrigger value="connection" className="font-mono text-xs">{t("settings.tabConnection")}</TabsTrigger>
+          <TabsTrigger value="info" className="font-mono text-xs">{t("settings.tabInfo")}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="appearance" className="px-4 py-3"><Appearance /></TabsContent>
@@ -168,10 +178,10 @@ export function Settings({ about, onRepository, localAvailable, paired, mode, on
       <TabsContent value="connection" className="px-4 py-3">
         <div className="space-y-3">
           <ModeSwitch mode={mode} onSwitch={onSwitch} />
-          {mode === "local" && !localAvailable ? <p id="no-local-bot" className="text-xs text-muted-foreground">{NO_LOCAL_BOT}</p> : !paired ? (
+          {mode === "local" && !localAvailable ? <p id="no-local-bot" className="text-xs text-muted-foreground">{noLocalBot()}</p> : !paired ? (
             <>
-              <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? "Der eigene Bot ist noch nicht eingerichtet." : "Noch mit keinem Server gekoppelt."}</p>
-              <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>jetzt einrichten</Button>
+              <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? t("conn.notSetUpLocal") : t("conn.notSetUpRemote")}</p>
+              <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>{t("conn.setUp")}</Button>
             </>
           ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onStop={onStop} onInvite={onInvite} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
         </div>

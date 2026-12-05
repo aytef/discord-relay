@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { rich, t } from "@/i18n";
 import type { Mode } from "@/lib/relay";
 
 const label = "mb-1 block font-mono text-[11px] text-muted-foreground";
@@ -20,14 +21,14 @@ function Remote({ serverUrl, onPair }: { serverUrl: string; onPair: (url: string
   const [code, setCode] = useState("");
   return (
     <>
-      <p className="text-xs text-muted-foreground">Dem Bot in Discord per Direktnachricht <code className="rounded-sm border px-1 font-mono text-foreground">/pair</code> schicken und den Code hier eingeben.</p>
+      <p className="text-xs text-muted-foreground">{rich("pair.remoteIntro", { pair: <code className="rounded-sm border px-1 font-mono text-foreground">/pair</code> })}</p>
       <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); void onPair(url, code).then((ok) => ok && setCode("")); }}>
         <div>
-          <label htmlFor="url" className={label}>server-adresse</label>
+          <label htmlFor="url" className={label}>{t("pair.serverAddress")}</label>
           <Input id="url" className="font-mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="wss://musik.example.org/relay" autoComplete="off" spellCheck={false} required />
         </div>
         <div>
-          <label htmlFor="code" className={label}>code</label>
+          <label htmlFor="code" className={label}>{t("pair.code")}</label>
           {/* Ein vollständiger Code ersetzt immer alles: von sich aus überschriebe das volle Feld nur das markierte Zeichen */}
           <div onPasteCapture={(e) => {
             const pasted = clean(e.clipboardData.getData("text/plain"));
@@ -44,14 +45,14 @@ function Remote({ serverUrl, onPair }: { serverUrl: string; onPair: (url: string
             </InputOTP>
           </div>
         </div>
-        <Button type="submit" size="lg" className="w-full font-mono text-xs" disabled={code.length < LENGTH}>koppeln</Button>
+        <Button type="submit" size="lg" className="w-full font-mono text-xs" disabled={code.length < LENGTH}>{t("pair.submit")}</Button>
       </form>
     </>
   );
 }
 
 /** Steht überall dort, wo man den eigenen Bot wählen könnte, er aber nicht installiert ist. */
-export const NO_LOCAL_BOT = "Der Bot wurde nicht mitinstalliert. Führe den Installer noch einmal aus und wähle „Discord-Bot“ mit aus.";
+export const noLocalBot = () => t("pair.noLocalBot");
 
 /** Eigener Bot, den die App selbst startet: dafür braucht sie seinen Token und deine Benutzer-ID. */
 function Local({ ownerId, onSetup }: { ownerId: string; onSetup: (ownerId: string, token: string) => Promise<boolean> }) {
@@ -59,17 +60,17 @@ function Local({ ownerId, onSetup }: { ownerId: string; onSetup: (ownerId: strin
   const [id, setId] = useState(ownerId);
   return (
     <>
-      <p className="text-xs text-muted-foreground">Braucht eine eigene Discord-Anwendung (discord.com/developers → New Application → Bot). Nimm <b className="text-foreground">nicht</b> den Token eines Bots, der schon anderswo läuft.</p>
+      <p className="text-xs text-muted-foreground">{rich("pair.localIntro", { not: <b className="text-foreground">{t("pair.not")}</b> })}</p>
       <form className="mt-2.5 space-y-2.5" onSubmit={(e) => { e.preventDefault(); void onSetup(id, token).then((ok) => ok && setToken("")); }}>
         <div>
-          <label htmlFor="token" className={label}>bot-token (bleibt im schlüsselspeicher)</label>
+          <label htmlFor="token" className={label}>{t("pair.token")}</label>
           <Input id="token" type="password" className="font-mono" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} required />
         </div>
         <div>
-          <label htmlFor="owner" className={label}>deine discord-benutzer-id</label>
+          <label htmlFor="owner" className={label}>{t("pair.ownerId")}</label>
           <Input id="owner" className="font-mono" value={id} onChange={(e) => setId(e.target.value)} placeholder="123456789012345678" inputMode="numeric" autoComplete="off" spellCheck={false} required />
         </div>
-        <Button type="submit" size="lg" className="w-full font-mono text-xs">bot starten</Button>
+        <Button type="submit" size="lg" className="w-full font-mono text-xs">{t("pair.startBot")}</Button>
       </form>
     </>
   );
@@ -92,13 +93,13 @@ export function Pairing({ mode, onMode, serverUrl, ownerId, localAvailable, onPa
     <Tabs value={mode} onValueChange={(v) => onMode(v as Mode)} className="gap-0">
       <div className="border-b px-3 py-2">
         <TabsList className="w-full">
-          <TabsTrigger value="remote" className="font-mono text-xs">server-adresse</TabsTrigger>
-          <TabsTrigger value="local" className="font-mono text-xs">eigener bot</TabsTrigger>
+          <TabsTrigger value="remote" className="font-mono text-xs">{t("pair.tabServer")}</TabsTrigger>
+          <TabsTrigger value="local" className="font-mono text-xs">{t("pair.tabOwn")}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="remote" className="px-4 py-3"><Remote serverUrl={serverUrl} onPair={onPair} /></TabsContent>
       <TabsContent value="local" className="px-4 py-3">
-        {localAvailable ? <Local ownerId={ownerId} onSetup={onSetup} /> : <p id="no-local-bot" className="text-xs text-muted-foreground">{NO_LOCAL_BOT}</p>}
+        {localAvailable ? <Local ownerId={ownerId} onSetup={onSetup} /> : <p id="no-local-bot" className="text-xs text-muted-foreground">{noLocalBot()}</p>}
       </TabsContent>
     </Tabs>
   );

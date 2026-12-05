@@ -86,9 +86,14 @@ mod ui {
     fn open_repository() -> Result<(), String> {
         let url = env!("CARGO_PKG_REPOSITORY");
         if !url.starts_with("https://") {
-            return Err("Es ist noch kein öffentliches Repository eingetragen.".into());
+            return Err(relay_core::i18n::t("app.noRepository"));
         }
         crate::local::open_in_browser(url)
+    }
+    /// `setting`: what the user chose ("auto" or a language code), `resolved`: the language in use.
+    #[tauri::command]
+    fn set_language(engine: Shared, setting: String, resolved: String) -> Result<(), String> {
+        engine.lock().unwrap().set_language(&setting, &resolved)
     }
     #[tauri::command]
     fn connect(engine: Shared) -> Result<(), String> {
@@ -165,6 +170,7 @@ mod ui {
                 open_invite,
                 open_repository,
                 set_mode,
+                set_language,
                 start,
                 stop,
                 leave,

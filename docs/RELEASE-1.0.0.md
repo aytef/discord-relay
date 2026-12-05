@@ -40,6 +40,11 @@ The project was developed privately as "discord-relay" (companion app 0.1.0 and 
 - `/relay` shows whether the bot runs locally or on a server
 - Docker image (distroless-style Go build) and `compose.yaml` for a server
 
+**Languages**
+- Interface, tray menu and Windows installer in English and German, automatic from the system language or chosen in the settings
+- The bot answers each user in the language of their own Discord client (slash command descriptions included); `BOT_LANGUAGE` sets the default
+- A new language is one file per part, checked by the tests; see the README, section "Languages"
+
 **Platforms**
 - Windows 11 with WebView2 (Windows 10 is untested): capture through WASAPI process loopback, installer with selectable parts (companion app, Discord bot), unattended with `/S`, `/NOBOT`, `/NOAPP`
 - macOS 14.4 or later on Apple Silicon: capture and "muted here" through Core Audio, menu bar icon, key in the keychain
@@ -49,6 +54,7 @@ The project was developed privately as "discord-relay" (companion app 0.1.0 and 
 - The bot is Go only. The earlier Bun variant was removed; the Go bot lives in `bot/`
 - One `compose.yaml` and one build script (`bun tools/build-app.ts`, result in `build/`)
 - English README (protocol, bot and macOS notes folded into it) and release notes, MIT license, public repository address in the app's info tab
+- Multilingual interface and bot (English and German)
 
 ## Requirements
 
@@ -66,7 +72,6 @@ The project was developed privately as "discord-relay" (companion app 0.1.0 and 
 - "All computer audio" also contains the voices from Discord and causes an echo.
 - The bot has one voice connection only: while someone is sending, only the manager can take over.
 - Sound quality in the channel is also limited by the bitrate of the Discord voice channel.
-- The interface is in German.
 
 ## Legal
 

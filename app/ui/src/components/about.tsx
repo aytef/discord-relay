@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Logo } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import type { About as Info } from "@/lib/relay";
 
 const AUTHOR = "aytef";
@@ -23,17 +24,17 @@ export function About({ about, onRepository }: { about?: Info; onRepository: () 
         <Logo className="size-6 text-primary" />
         <div>
           <p className="font-mono text-sm">Discord Relay</p>
-          <p className="text-xs text-muted-foreground">Dein PC-Ton im Discord-Sprachkanal.</p>
+          <p className="text-xs text-muted-foreground">{t("about.tagline")}</p>
         </div>
       </div>
       <dl>
-        <Row label="entwickler"><span id="author" className="select-text">{AUTHOR}</span></Row>
-        <Row label="version"><span id="version" className="select-text">{about?.version ?? "–"}</span></Row>
-        <Row label="quellcode">
+        <Row label={t("about.developer")}><span id="author" className="select-text">{AUTHOR}</span></Row>
+        <Row label={t("about.version")}><span id="version" className="select-text">{about?.version ?? "–"}</span></Row>
+        <Row label={t("about.source")}>
           {repository ? <>
             <span id="repository" className="min-w-0 flex-1 truncate select-text" title={repository}>{repository.replace(/^https:\/\//, "")}</span>
-            <Button id="open-repository" variant="outline" size="icon" aria-label="Quellcode im Browser öffnen" title="Im Browser öffnen" onClick={onRepository}><ExternalLink /></Button>
-          </> : <span id="repository" className="text-muted-foreground">folgt</span>}
+            <Button id="open-repository" variant="outline" size="icon" aria-label={t("about.open")} title={t("about.openTitle")} onClick={onRepository}><ExternalLink /></Button>
+          </> : <span id="repository" className="text-muted-foreground">{t("about.soon")}</span>}
         </Row>
       </dl>
     </div>

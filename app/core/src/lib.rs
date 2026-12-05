@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod audio;
 pub mod client;
+pub mod i18n;
 pub mod mute;
 pub mod procs;
 pub mod protocol;

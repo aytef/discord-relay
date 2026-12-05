@@ -1,4 +1,5 @@
 //! Verbindung zum Bot: anmelden, Befehle und Opus-Pakete senden, bei Netzproblemen mit wachsender Pause neu verbinden.
+use crate::i18n::{language, t as tr, tf};
 use crate::protocol::{final_reason, Incoming, Outgoing, Status, VERSION};
 use futures_util::{SinkExt, StreamExt};
 use std::time::Duration;
@@ -110,8 +111,8 @@ async fn session(url: &str, credential: &mut Credential, ch: &mut Channels) -> E
     let socket = tokio::select! {
         r = timeout(CONNECT_TIMEOUT, connect_async(url)) => match r {
             Ok(Ok((s, _))) => s,
-            Ok(Err(e)) => return End::Lost(format!("Verbinden fehlgeschlagen: {e}")),
-            Err(_) => return End::Lost("Zeitüberschreitung beim Verbinden".into()),
+            Ok(Err(e)) => return End::Lost(tf("client.connectFailed", &[("error", &e.to_string())])),
+            Err(_) => return End::Lost(tr("client.connectTimeout")),
         },
         _ = stopped(&mut ch.stop) => return End::Quit,
     };
@@ -121,8 +122,8 @@ async fn session(url: &str, credential: &mut Credential, ch: &mut Channels) -> E
         ($message:expr) => {
             match timeout(SEND_TIMEOUT, tx.send($message)).await {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => return End::Lost(format!("Senden fehlgeschlagen: {e}")),
-                Err(_) => return End::Lost("Senden hängt".into()),
+                Ok(Err(e)) => return End::Lost(tf("client.sendFailed", &[("error", &e.to_string())])),
+                Err(_) => return End::Lost(tr("client.sendStuck")),
             }
         };
     }
@@ -137,11 +138,13 @@ async fn session(url: &str, credential: &mut Credential, ch: &mut Channels) -> E
     match credential {
         Credential::Code(code) => say!(Outgoing::Pair {
             version: VERSION,
-            code
+            code,
+            lang: language()
         }),
         Credential::Token(token) => say!(Outgoing::Hello {
             version: VERSION,
-            token
+            token,
+            lang: language()
         }),
     }
 
@@ -156,13 +159,13 @@ async fn session(url: &str, credential: &mut Credential, ch: &mut Channels) -> E
                     Some(Ok(Message::Close(frame))) => {
                         let (code, reason) = frame.map(|f| (u16::from(f.code), f.reason.to_string())).unwrap_or((1005, String::new()));
                         return match final_reason(code) {
-                            Some(r) => End::Final(r.into()),
-                            None => End::Lost(format!("Verbindung geschlossen ({code} {reason})")),
+                            Some(r) => End::Final(r),
+                            None => End::Lost(tf("client.closedWith", &[("code", &code.to_string()), ("reason", &reason.to_string())])),
                         };
                     }
                     Some(Ok(_)) => continue,
-                    Some(Err(e)) => return End::Lost(format!("Verbindungsfehler: {e}")),
-                    None => return End::Lost("Verbindung geschlossen".into()),
+                    Some(Err(e)) => return End::Lost(tf("client.error", &[("error", &e.to_string())])),
+                    None => return End::Lost(tr("client.closed")),
                 };
                 match serde_json::from_str::<Incoming>(&text) {
                     Ok(Incoming::Paired { token }) => {

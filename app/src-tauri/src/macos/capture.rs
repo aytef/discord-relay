@@ -74,9 +74,7 @@ fn processes() -> Result<Vec<AudioProcess>, String> {
     // SAFETY: Puffer und Länge passen zusammen
     let count = unsafe { relay_processes(raw.as_mut_ptr(), MAX_PROCESSES as i32, &mut status) };
     if count < 0 {
-        return Err(format!(
-            "Programme konnten nicht gelesen werden (OSStatus {status})"
-        ));
+        return Err(relay_core::i18n::tf("capture.appsNotReadStatus", &[("status", &status.to_string())]));
     }
     Ok(raw[..count as usize]
         .iter()
@@ -193,9 +191,7 @@ impl Tap {
             )
         };
         if handle.is_null() {
-            return Err(format!(
-                "Aufnahme nicht möglich (Schritt {step}, OSStatus {status})"
-            ));
+            return Err(relay_core::i18n::tf("capture.failedStep", &[("step", &step.to_string()), ("status", &status.to_string())]));
         }
         Ok(Self {
             handle,
@@ -274,7 +270,7 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
                 }
                 Some(Ok((None, _))) | None => {
                     tap = None;
-                    note("Das gewählte Programm läuft gerade nicht. Ich warte darauf.".into())
+                    note(relay_core::i18n::t("capture.appNotRunning"))
                 }
                 Some(Err(e)) => note(e),
             }
@@ -290,7 +286,7 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
             }
         } else if tap.is_some() && !warned && heard.elapsed() >= SILENT_WARNING {
             warned = true;
-            note("Es kommt nur Stille an. Prüfe in den Systemeinstellungen unter „Datenschutz & Sicherheit“ die Freigabe zur Aufnahme von Systemaudio.".into());
+            note(relay_core::i18n::t("capture.onlySilence"));
         }
 
         let now = Instant::now();

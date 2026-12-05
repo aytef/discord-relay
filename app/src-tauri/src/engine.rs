@@ -67,6 +67,8 @@ pub struct Snapshot {
     streaming: bool,
     level: u32,
     capture_note: String,
+    /// The note only says the chosen program is not running: a hint, no error
+    capture_waiting: bool,
     mute_note: String,
     local: LocalStatus,
     /// false: der Bot wurde bei der Installation abgewählt
@@ -95,6 +97,8 @@ fn configured(settings: &Settings) -> bool {
 impl Engine {
     pub fn new(file: SettingsFile) -> Self {
         let settings = file.load();
+        // an explicit language applies right away; "auto" waits for the interface, which knows the system language
+        relay_core::i18n::set_language(&settings.language);
         let capture = Shared {
             switch: Switch::default(),
             selection: Arc::new(Mutex::new(settings.selection.clone())),
@@ -162,6 +166,7 @@ impl Engine {
     }
 
     pub fn snapshot(&self) -> Snapshot {
+        let capture_note = self.capture.note.lock().unwrap().clone();
         Snapshot {
             about: About {
                 version: env!("CARGO_PKG_VERSION"),
@@ -172,7 +177,8 @@ impl Engine {
             link: self.link.lock().unwrap().clone(),
             streaming: self.capture.switch.running(),
             level: self.capture.level.load(Ordering::Relaxed),
-            capture_note: self.capture.note.lock().unwrap().clone(),
+            capture_waiting: capture_note == relay_core::i18n::t("capture.appNotRunning"),
+            capture_note,
             mute_note: self.mute_note.lock().unwrap().clone(),
             local: self.local.clone(),
             local_available: self.local_available,
@@ -263,7 +269,7 @@ impl Engine {
                         Ok(()) => paired.store(true, Ordering::Relaxed),
                         Err(e) => {
                             link.lock().unwrap().message =
-                                format!("Schlüssel nicht gespeichert: {e}")
+                                relay_core::i18n::tf("engine.keyNotSaved", &[("error", &e.to_string())])
                         }
                     }
                 }
@@ -363,7 +369,7 @@ impl Engine {
             };
         }
         let url = check_url(&self.settings.server_url)?;
-        let token = secret::load(&url).ok_or("Noch nicht gekoppelt.")?;
+        let token = secret::load(&url).ok_or_else(|| relay_core::i18n::t("engine.notPaired"))?;
         self.open(url, Credential::Token(token), true);
         Ok(())
     }
@@ -466,7 +472,7 @@ impl Engine {
                     let message = if self.local.state == "error" {
                         self.local.message.clone()
                     } else {
-                        "Der lokale Bot wurde unerwartet beendet.".into()
+                        relay_core::i18n::t("engine.botExited")
                     };
                     self.local_failed(message);
                 }
@@ -488,19 +494,17 @@ impl Engine {
 
     pub fn start(&mut self) -> Result<(), String> {
         if self.settings.selection.is_none() {
-            return Err("Bitte zuerst eine Tonquelle wählen.".into());
+            return Err(relay_core::i18n::t("engine.chooseSource"));
         }
         capture::check()?;
         let offline = self.link.lock().unwrap().state == "offline";
         if offline {
             self.connect()?;
             if self.settings.mode == Mode::Local {
-                return Err(
-                    "Der eigene Bot ist noch nicht bereit. Gleich noch einmal versuchen.".into(),
-                );
+                return Err(relay_core::i18n::t("engine.botNotReady"));
             }
         }
-        let connection = self.connection.as_ref().ok_or("Keine Verbindung.")?;
+        let connection = self.connection.as_ref().ok_or_else(|| relay_core::i18n::t("engine.noConnection"))?;
         let Some(this_run) = self.capture.switch.start() else {
             return Ok(());
         };
@@ -547,6 +551,17 @@ impl Engine {
         self.capture
             .bitrate
             .store(self.settings.bitrate, Ordering::Relaxed);
+        self.file.save(&self.settings)
+    }
+
+    /// The interface tells which language is in use: `setting` is what the user chose ("auto" or a code), `resolved` the language
+    /// that results (for "auto" the system language). All texts of the Rust side follow from now on.
+    pub fn set_language(&mut self, setting: &str, resolved: &str) -> Result<(), String> {
+        relay_core::i18n::set_language(resolved);
+        if self.settings.language == setting {
+            return Ok(());
+        }
+        self.settings.language = setting.to_string();
         self.file.save(&self.settings)
     }
 

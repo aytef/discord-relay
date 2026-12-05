@@ -4,9 +4,10 @@
 export type Oklch = { l: number; c: number; h: number };
 
 export const DEFAULT_ACCENT = "#6a4fd0"; // nur für die Anzeige: ohne eigene Wahl gelten die Werte aus index.css
-export const PRESETS: { name: string; hex: string | null }[] = [
-  { name: "lila", hex: null }, { name: "blau", hex: "#2563eb" }, { name: "türkis", hex: "#0d9488" }, { name: "grün", hex: "#16a34a" },
-  { name: "gelb", hex: "#eab308" }, { name: "orange", hex: "#d97757" }, { name: "rot", hex: "#dc2626" }, { name: "pink", hex: "#db2777" }, { name: "grau", hex: "#6b7280" },
+/** `id`: the name is accent.<id> in the language files. */
+export const PRESETS: { id: string; hex: string | null }[] = [
+  { id: "purple", hex: null }, { id: "blue", hex: "#2563eb" }, { id: "teal", hex: "#0d9488" }, { id: "green", hex: "#16a34a" },
+  { id: "yellow", hex: "#eab308" }, { id: "orange", hex: "#d97757" }, { id: "red", hex: "#dc2626" }, { id: "pink", hex: "#db2777" }, { id: "grey", hex: "#6b7280" },
 ];
 
 export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
