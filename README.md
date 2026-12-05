@@ -152,6 +152,20 @@ while the app runs and needs neither a server nor a reverse proxy.
 
 You do not have to pair anything; `/pair` is disabled for this bot. Under `/relay` "Koppeln" (pair), "Entkoppeln" (unpair) and "Benutzer verwalten" (manage users) are therefore missing (other devices cannot reach the bot), "Serverfolgen" (follow servers) stays. The field "Betrieb" (operation) shows whether the bot runs locally or through a server.
 
+### Release packages
+
+`bun tools/release.ts` builds all release packages into `release/` (with `SHA256SUMS`):
+
+| File | Contents |
+|---|---|
+| `discord-audio-relay-bot_<version>_windows_x64.zip`, `…_windows_arm64.zip`, `…_linux_x64.zip`, `…_linux_arm64.zip` | the bot (`relay-bot`), `.env.example`, `LICENSE` |
+| `discord-audio-relay-companion_<version>_windows_x64.zip`, `…_windows_arm64.zip` | the companion app (`relay-companion.exe`), `LICENSE` |
+| `discord-audio-relay_<version>_windows_x64-setup.exe`, `…_windows_arm64-setup.exe` | the installer with companion app and bot |
+
+Run it on a Windows PC with the requirements above. The ARM64 build also needs **"MSVC v143 – VS 2022 C++ ARM64 build tools"** in the Visual Studio Build Tools installer
+(the script adds the Rust targets itself). `--no-arm64` skips ARM64. `bun tools/release.ts --bots-only` builds only the bot zips and works on any system with Go.
+There is no Linux companion app: capturing a single program's audio needs WASAPI (Windows) or Core Audio (macOS). macOS packages are built on a Mac with `bun tools/build-app.ts`.
+
 ## 5. Use it
 
 1. Send `/pair` to the bot in a direct message → enter the address and the code in the app (code: 5 minutes, single use). The key is then kept in the
@@ -280,6 +294,10 @@ Verified on Linux: bot and relay (tests), Opus and timing, app core against the 
 Windows code with compiler and linter (target `x86_64-pc-windows-gnu`), interface (built, with the app's CSP) against a simulated Tauri bridge.
 Verified in Discord with the Go bot: slash commands, embeds, user management, status display, playback from the app, following across channel and server changes.
 Verified on Windows: "hier stumm" (muted here), including volume and sound in the channel and the restore of the old volume.
+
+## Support
+
+discord-audio-relay is free and made in my spare time. If it is useful to you, you can support its development with a small donation on [Ko-fi](https://ko-fi.com/aytef). Thank you!
 
 ## License
 

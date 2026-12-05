@@ -10,3 +10,4 @@ dist/
 app/src-tauri/binaries/
 target/
 tools/macos-probe/RelayProbe.app/
+/release/
