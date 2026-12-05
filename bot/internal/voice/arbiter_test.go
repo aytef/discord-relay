@@ -100,7 +100,7 @@ func TestOhneEigenenSprachkanalVerdraengtAuchDerVerwalterNiemanden(t *testing.T)
 	r := newRig()
 	must(t, r.Start(ctx, "anna"))
 	delete(r.channels, "chef")
-	if err := r.Start(ctx, "chef"); err == nil || !strings.Contains(err.Error(), "keinem Sprachkanal") || !r.Sending("anna") || r.taken != nil {
+	if err := r.Start(ctx, "chef"); err == nil || !strings.Contains(err.Error(), "not in a voice channel") || !r.Sending("anna") || r.taken != nil {
 		t.Fatal(err)
 	}
 }

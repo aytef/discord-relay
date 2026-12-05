@@ -9,15 +9,12 @@ import (
 	"github.com/disgoorg/disgo/events"
 	"github.com/disgoorg/snowflake/v2"
 
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/store"
 )
 
 // Verwalter-Optionen komplett über Embeds: Knöpfe unter /relay (Benutzer verwalten, Serverfolgen), nur für den Verwalter
 // in der DM. Die Berechtigung wird bei JEDER Aktion geprüft: die Nachrichten bleiben in Discord stehen.
-
-const ownerNeeded = "Das darf nur der Verwalter des Bots."
-
-const localUsers = "Dieser Bot läuft lokal in der Companion-App. Dort gibt es keine weiteren Benutzer."
 
 func isManagement(customID string) bool { return strings.HasPrefix(customID, "users:") }
 
@@ -67,56 +64,59 @@ func (a *App) directories() []Directory {
 	return all
 }
 
-func (a *App) usersView(view UsersView) Message { return UsersMessage(a.Access.List(), view) }
+func (a *App) usersView(l i18n.Lang, view UsersView) Message {
+	return UsersMessage(l, a.Access.List(), view)
+}
 
-// allow schaltet frei und sagt, was dabei herauskam.
-func (a *App) allow(c Candidate) string {
+// allow allows a user and says what came of it.
+func (a *App) allow(l i18n.Lang, c Candidate) string {
 	if c.Bot {
-		return "Bots lassen sich nicht freischalten."
+		return l.T("users.notice.bot")
 	}
 	result, err := a.Access.Add(c.ID, c.Username)
 	switch {
 	case err != nil:
-		a.Log.Error("Freischalten", slog.Any("err", err))
-		return "Das ließ sich nicht speichern."
+		a.Log.Error("allow", slog.Any("err", err))
+		return l.T("users.notice.saveFailed")
 	case result == store.Exists:
-		return c.Name + " ist schon freigeschaltet."
+		return l.T("users.notice.exists", "name", c.Name)
 	case result == store.Full:
-		return fmt.Sprintf("Es sind höchstens %d Benutzer möglich.", store.MaxAllowed)
+		return l.T("users.notice.full", "max", fmt.Sprint(store.MaxAllowed))
 	}
-	return c.Name + " ist freigeschaltet. Zum Koppeln schickt die Person dem Bot per DM /relay."
+	return l.T("users.notice.allowed", "name", c.Name)
 }
 
-func (a *App) managementDenied(id, user string, guild *snowflake.ID) string {
+func (a *App) managementDenied(l i18n.Lang, id, user string, guild *snowflake.ID) string {
 	switch {
 	case !a.Access.IsOwner(user):
-		return ownerNeeded
+		return l.T("deny.ownerNeeded")
 	case guild != nil:
-		return dmNeeded
+		return l.T("deny.dmNeeded")
 	// alte Nachrichten aus dem Serverbetrieb behalten ihre Knöpfe
 	case a.Config.Local && id != UsersFollow:
-		return localUsers
+		return l.T("deny.localUsers")
 	}
 	return ""
 }
 
 func (a *App) onManageComponent(e *events.ComponentInteractionCreate) {
 	id, user := e.Data.CustomID(), e.User().ID.String()
-	what := "Verwaltung " + id
-	if text := a.managementDenied(id, user, e.GuildID()); text != "" {
+	l := a.langOf(user, e.Locale())
+	what := "management " + id
+	if text := a.managementDenied(l, id, user, e.GuildID()); text != "" {
 		a.report(what, e.CreateMessage(private(text)))
 		return
 	}
 	switch id {
 	case UsersOpen:
-		a.report(what, e.UpdateMessage(a.usersView(UsersView{}).Update()))
+		a.report(what, e.UpdateMessage(a.usersView(l, UsersView{}).Update()))
 	case UsersBack:
-		a.report(what, e.UpdateMessage(a.Panel(user).Update()))
+		a.report(what, e.UpdateMessage(a.Panel(user, l).Update()))
 	case UsersAdd:
-		a.report(what, e.Modal(AddUserModal()))
+		a.report(what, e.Modal(AddUserModal(l)))
 	case UsersFollow:
 		a.report(what, a.Settings.ToggleFollowServers())
-		a.report(what, e.UpdateMessage(a.Panel(user).Update()))
+		a.report(what, e.UpdateMessage(a.Panel(user, l).Update()))
 	case UsersRemove, UsersPick:
 		values := e.StringSelectMenuInteractionData().Values
 		if len(values) == 0 {
@@ -130,16 +130,16 @@ func (a *App) onManageComponent(e *events.ComponentInteractionCreate) {
 					name = u.Name
 				}
 			}
-			notice := "War schon entfernt."
+			notice := l.T("users.notice.alreadyRemoved")
 			// erst antworten: das Abmelden kann auf das Verlassen des Sprachkanals warten
 			if err := e.DeferUpdateMessage(); err != nil {
 				a.report(what, err)
 				return
 			}
 			if a.removeUser(chosen) {
-				notice = name + " ist entfernt und abgemeldet."
+				notice = l.T("users.notice.removed", "name", name)
 			}
-			a.edit(e.ApplicationID(), e.Token(), what, a.usersView(UsersView{Notice: notice}))
+			a.edit(e.ApplicationID(), e.Token(), what, a.usersView(l, UsersView{Notice: notice}))
 			return
 		}
 		if err := e.DeferUpdateMessage(); err != nil {
@@ -147,11 +147,11 @@ func (a *App) onManageComponent(e *events.ComponentInteractionCreate) {
 			return
 		}
 		// neu nachschlagen statt der Anzeige zu glauben: die Auswahl kann alt sein
-		notice := "Diese Person ist auf keinem Server mit dem Bot."
+		notice := l.T("users.notice.notOnServer")
 		if exact, _, err := FindUsers(chosen, a.directories()); err == nil && exact != nil {
-			notice = a.allow(*exact)
+			notice = a.allow(l, *exact)
 		}
-		a.edit(e.ApplicationID(), e.Token(), what, a.usersView(UsersView{Notice: notice}))
+		a.edit(e.ApplicationID(), e.Token(), what, a.usersView(l, UsersView{Notice: notice}))
 	}
 }
 
@@ -164,25 +164,27 @@ func (a *App) onModal(e *events.ModalSubmitInteractionCreate) {
 	if e.Data.CustomID != UsersModal {
 		return
 	}
-	what := "Verwaltung " + UsersModal
-	if text := a.managementDenied(e.Data.CustomID, e.User().ID.String(), e.GuildID()); text != "" {
+	user := e.User().ID.String()
+	l := a.langOf(user, e.Locale())
+	what := "management " + UsersModal
+	if text := a.managementDenied(l, e.Data.CustomID, user, e.GuildID()); text != "" {
 		a.report(what, e.CreateMessage(private(text)))
 		return
 	}
-	if err := e.DeferUpdateMessage(); err != nil { // die Suche kann länger als 3 s dauern
+	if err := e.DeferUpdateMessage(); err != nil { // the search can take longer than 3 s
 		a.report(what, err)
 		return
 	}
-	view := UsersView{Notice: "Niemand gefunden. Gesucht wird unter den Mitgliedern der Server mit dem Bot; mit der Benutzer-ID klappt es sicher."}
+	view := UsersView{Notice: l.T("users.notice.nobody")}
 	exact, candidates, err := FindUsers(e.Data.Text(UsersInput), a.directories())
 	switch {
 	case err != nil:
-		a.Log.Error("Benutzersuche", slog.Any("err", err))
-		view.Notice = "Die Suche ist fehlgeschlagen. Versuch es mit der Benutzer-ID."
+		a.Log.Error("user search", slog.Any("err", err))
+		view.Notice = l.T("users.notice.searchFailed")
 	case exact != nil:
-		view.Notice = a.allow(*exact)
+		view.Notice = a.allow(l, *exact)
 	case len(candidates) > 0:
-		view = UsersView{Notice: "Kein genauer Benutzername. Bitte wähle aus.", Candidates: candidates}
+		view = UsersView{Notice: l.T("users.notice.choose"), Candidates: candidates}
 	}
-	a.edit(e.ApplicationID(), e.Token(), what, a.usersView(view))
+	a.edit(e.ApplicationID(), e.Token(), what, a.usersView(l, view))
 }

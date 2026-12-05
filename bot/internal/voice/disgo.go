@@ -79,7 +79,7 @@ func (d *Disgo) Connect(ctx context.Context, channel Channel, source Source, los
 	d.watched[channel.GuildID] = lost
 	d.mu.Unlock()
 	conn.SetOpusFrameProvider(&frames{source: source, ready: func() {
-		d.Log.Info("Verschlüsselung bereit", slog.Duration("nach_dem_beitritt", time.Since(began).Round(time.Millisecond)))
+		d.Log.Info("Encryption ready", slog.Duration("after_join", time.Since(began).Round(time.Millisecond)))
 	}})
 	return &disgoLink{d: d, conn: conn}, nil
 }
@@ -104,7 +104,7 @@ func (d *Disgo) close(conn voice.Conn) {
 		select {
 		case <-done:
 		case <-ctx.Done():
-			d.Log.Warn("Keine Bestätigung fürs Verlassen bekommen")
+			d.Log.Warn("No confirmation for leaving received")
 		}
 	}
 	d.mu.Lock()

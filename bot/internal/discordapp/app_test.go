@@ -11,9 +11,13 @@ import (
 
 	"github.com/disgoorg/disgo/discord"
 
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/store"
 	"discord-relay/bot/internal/voice"
 )
+
+// the tests check the German texts; every other language has the same keys (see the i18n package)
+var de = i18n.Parse("de")
 
 // asJSON zeigt, was wirklich an Discord geht.
 func asJSON(t *testing.T, v any) map[string]any {
@@ -65,7 +69,7 @@ func fieldValue(m Message, name string) string {
 }
 
 func TestPairingEmbedKopierbarMitDiscordZeitstempel(t *testing.T) {
-	m := PairingMessage("ABCD-2345", time.UnixMilli(1_800_000_300_500), "wss://musik.example.org/relay")
+	m := PairingMessage(de, "ABCD-2345", time.UnixMilli(1_800_000_300_500), "wss://musik.example.org/relay")
 	var names []string
 	for _, f := range m.Embeds[0].Fields {
 		names = append(names, f.Name)
@@ -74,7 +78,7 @@ func TestPairingEmbedKopierbarMitDiscordZeitstempel(t *testing.T) {
 		fieldValue(m, "Server-Adresse") != "```\nwss://musik.example.org/relay\n```" || !strings.Contains(fieldValue(m, "Gültig"), "<t:1800000300:R>") {
 		t.Fatal(m.Embeds[0])
 	}
-	if without := PairingMessage("X", time.Now(), ""); len(without.Embeds[0].Fields) != 2 {
+	if without := PairingMessage(de, "X", time.Now(), ""); len(without.Embeds[0].Fields) != 2 {
 		t.Fatal("leeres Adressfeld lehnt Discord ab")
 	}
 	if asJSON(t, m.Create(true))["flags"] != float64(discord.MessageFlagEphemeral) {
@@ -85,7 +89,11 @@ func TestPairingEmbedKopierbarMitDiscordZeitstempel(t *testing.T) {
 var state = RelayState{Paired: true, Connected: true, Status: voice.Status{Buffered: 6, Dropped: 1, Underruns: 2}}
 
 func TestPanelFarbeKnoepfeUndVerwalterReihe(t *testing.T) {
-	with := func(change func(*RelayState)) Message { s := state; change(&s); return RelayPanel(s, time.Unix(0, 0)) }
+	with := func(change func(*RelayState)) Message {
+		s := state
+		change(&s)
+		return RelayPanel(de, s, time.Unix(0, 0))
+	}
 	colors := []int{with(func(*RelayState) {}).Embeds[0].Color, with(func(s *RelayState) { s.Connected = false }).Embeds[0].Color,
 		with(func(s *RelayState) { s.Paired, s.Connected = false, false }).Embeds[0].Color}
 	if !slices.Equal(colors, []int{green, yellow, red}) {
@@ -119,15 +127,15 @@ func TestPanelFarbeKnoepfeUndVerwalterReihe(t *testing.T) {
 func TestPanelLokalOhneKoppelnUndBenutzer(t *testing.T) {
 	local := state
 	local.Local, local.Manager, local.FollowServers = true, true, true
-	m := RelayPanel(local, time.Unix(0, 0))
+	m := RelayPanel(de, local, time.Unix(0, 0))
 	if ids(t, m) != "relay:refresh | users:follow" || fieldValue(m, "Betrieb") != "Lokal in der Companion-App" {
 		t.Fatal(ids(t, m), m.Embeds[0].Fields)
 	}
 	local.Manager = false
-	if got := ids(t, RelayPanel(local, time.Unix(0, 0))); got != "relay:refresh" {
+	if got := ids(t, RelayPanel(de, local, time.Unix(0, 0))); got != "relay:refresh" {
 		t.Fatal(got)
 	}
-	if got := fieldValue(RelayPanel(state, time.Unix(0, 0)), "Betrieb"); got != "Über einen Server" {
+	if got := fieldValue(RelayPanel(de, state, time.Unix(0, 0)), "Betrieb"); got != "Über einen Server" {
 		t.Fatal(got)
 	}
 }
@@ -138,7 +146,7 @@ func TestPanelEinladenNurImServerbetriebFuerDenVerwalter(t *testing.T) {
 		s := state
 		s.Manager, s.Local, s.Invite = manager, local, url
 		var found []map[string]any
-		for _, row := range rows(t, RelayPanel(s, time.Unix(0, 0))) {
+		for _, row := range rows(t, RelayPanel(de, s, time.Unix(0, 0))) {
 			for _, c := range row {
 				if c["url"] != nil {
 					found = append(found, c)
@@ -157,39 +165,39 @@ func TestPanelEinladenNurImServerbetriebFuerDenVerwalter(t *testing.T) {
 }
 
 func TestEntkoppelnUndBestaetigung(t *testing.T) {
-	if UnpairedMessage(true).Embeds[0].Title != "App entkoppelt" || UnpairedMessage(false).Embeds[0].Title != "Keine App gekoppelt" {
+	if UnpairedMessage(de, true).Embeds[0].Title != "App entkoppelt" || UnpairedMessage(de, false).Embeds[0].Title != "Keine App gekoppelt" {
 		t.Fatal("Titel")
 	}
-	done := PairedMessage(time.Now())
+	done := PairedMessage(de, time.Now())
 	if done.Embeds[0].Title != "App erfolgreich gekoppelt" || ids(t, done) != "relay:show" {
 		t.Fatal(ids(t, done))
 	}
 	// beim Ändern einer Nachricht müssen Knöpfe auch verschwinden können
-	if list, ok := asJSON(t, UnpairedMessage(true).Update())["components"].([]any); !ok || len(list) != 0 {
+	if list, ok := asJSON(t, UnpairedMessage(de, true).Update())["components"].([]any); !ok || len(list) != 0 {
 		t.Fatal("alte Knöpfe blieben stehen")
 	}
 }
 
 func TestVerwaltungsansicht(t *testing.T) {
 	var users []store.AllowedUser
-	if ids(t, UsersMessage(users, UsersView{})) != "users:add,users:back" {
+	if ids(t, UsersMessage(de, users, UsersView{})) != "users:add,users:back" {
 		t.Fatal("leer")
 	}
 	for i := range store.MaxAllowed {
 		users = append(users, store.AllowedUser{ID: strings.Repeat("1", 10) + string(rune('a'+i)), Name: "u"})
 	}
-	full := UsersMessage(users, UsersView{})
+	full := UsersMessage(de, users, UsersView{})
 	if ids(t, full) != "users:remove | users:add (aus),users:back" || len(rows(t, full)[0][0]["options"].([]any)) != store.MaxAllowed {
 		t.Fatal(ids(t, full))
 	}
-	pick := UsersMessage(nil, UsersView{Notice: "Bitte wählen", Candidates: []Candidate{{ID: "1", Username: "max", Name: "Max"}}})
+	pick := UsersMessage(de, nil, UsersView{Notice: "Bitte wählen", Candidates: []Candidate{{ID: "1", Username: "max", Name: "Max"}}})
 	if !strings.HasPrefix(ids(t, pick), "users:pick") || !strings.Contains(pick.Embeds[0].Description, "**Bitte wählen**") {
 		t.Fatal(ids(t, pick))
 	}
 }
 
 func TestEingabefensterGehtSoAnDiscord(t *testing.T) {
-	modal := asJSON(t, AddUserModal())
+	modal := asJSON(t, AddUserModal(de))
 	label := modal["components"].([]any)[0].(map[string]any)
 	if modal["custom_id"] != UsersModal || label["type"] != float64(18) || label["component"].(map[string]any)["custom_id"] != UsersInput {
 		t.Fatal(modal)
@@ -293,11 +301,13 @@ func TestBenutzerSuche(t *testing.T) {
 }
 
 func TestStatusanzeige(t *testing.T) {
-	show := func(name string) string { s, text := PresenceFor(name); return string(s) + " " + text }
+	i18n.SetDefault("de") // the presence is in the default language of the bot
+	defer i18n.SetDefault(i18n.Fallback)
+	show := func(name string) string { s, text := PresenceFor(de, name); return string(s) + " " + text }
 	if show("") != "online Frei" || show("Anna") != "dnd Besetzt: Anna" {
 		t.Fatal(show(""), show("Anna"))
 	}
-	if _, long := PresenceFor(strings.Repeat("x", 300)); len(long) != 128 {
+	if _, long := PresenceFor(de, strings.Repeat("x", 300)); len(long) != 128 {
 		t.Fatal(len(long))
 	}
 	user, now := "", time.Unix(0, 0)
@@ -354,5 +364,37 @@ func TestBestaetigungAlsFolgeantwortSonstDirektUndNieEinFehlerNachAussen(t *test
 	n.Send()
 	if !slices.Equal(sent, []string{"neu", "dm", "dm"}) || !slices.Equal(failed, []string{"abgelaufen", "DMs zu"}) {
 		t.Fatal(sent, failed)
+	}
+}
+
+func TestEnglishAndLocales(t *testing.T) {
+	en := i18n.Parse("en")
+	if got := UnpairedMessage(en, true).Embeds[0].Title; got != "App unpaired" {
+		t.Fatalf("english title: %s", got)
+	}
+	if s, text := PresenceFor(en, "Ann"); string(s) != "dnd" || text != "Busy: Ann" {
+		t.Fatalf("english presence: %s %s", s, text)
+	}
+	// a user's Discord locale picks the language and is remembered for messages the bot sends on its own
+	a := &App{}
+	if got := a.langOf("1", "de").Code(); got != "de" {
+		t.Fatalf("de: %s", got)
+	}
+	if got := a.langOf("2", "en-GB").Code(); got != "en" {
+		t.Fatalf("en-GB: %s", got)
+	}
+	if got := a.langOf("3", "fr").Code(); got != i18n.Default().Code() {
+		t.Fatalf("unknown locale: %s", got)
+	}
+	if got := a.knownLang("1").Code(); got != "de" {
+		t.Fatalf("remembered: %s", got)
+	}
+}
+
+func TestCommandsAreLocalized(t *testing.T) {
+	c := GlobalCommands[0].(discord.SlashCommandCreate)
+	if c.Description != "Status of the app with buttons to pair and unpair" || c.DescriptionLocalizations["de"] != "Status der App mit Knöpfen zum Koppeln und Entkoppeln" ||
+		c.DescriptionLocalizations["en-GB"] != c.Description {
+		t.Fatalf("descriptions: %q %v", c.Description, c.DescriptionLocalizations)
 	}
 }

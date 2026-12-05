@@ -4,8 +4,7 @@ package voice
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"discord-relay/bot/internal/i18n"
 	"log/slog"
 	"sync"
 	"time"
@@ -125,7 +124,7 @@ func (c *Connection) armIdleLocked() {
 		unused := c.generation == generation && c.link != nil && !c.live.isPlaying()
 		c.mu.Unlock()
 		if unused {
-			c.log.Info("Längere Zeit nichts abgespielt: ich verlasse den Kanal.")
+			c.log.Info("Nothing played for a while: leaving the channel.")
 			c.Leave()
 		}
 	})
@@ -161,7 +160,7 @@ func (c *Connection) detachLocked() Link {
 	return link
 }
 
-var errGone = errors.New("Sprachverbindung kam nicht zustande (unterwegs verlassen)")
+var errGone = i18n.Errorf("err.gone")
 
 // enter wechselt in den Kanal; turn muss gehalten werden. Liefert die Generation der neuen Verbindung.
 func (c *Connection) enter(ctx context.Context, channel Channel) (int, error) {
@@ -172,7 +171,7 @@ func (c *Connection) enter(ctx context.Context, channel Channel) (int, error) {
 	}
 	if !channel.Joinable {
 		c.mu.Unlock()
-		return 0, fmt.Errorf("Ich darf „%s“ nicht betreten (Rechte: Verbinden)", channel.Name)
+		return 0, i18n.Errorf("err.cannotEnter", "channel", channel.Name)
 	}
 	previous := c.link
 	c.link = nil
@@ -202,7 +201,7 @@ func (c *Connection) enter(ctx context.Context, channel Channel) (int, error) {
 	if err != nil {
 		c.detachLocked()
 		c.mu.Unlock()
-		return 0, fmt.Errorf("Sprachverbindung kam nicht zustande (UDP gesperrt oder Verschlüsselung gescheitert?): %w", err)
+		return 0, i18n.Wrapf(err, "err.connectFailed")
 	}
 	c.link = link
 	if !c.live.isPlaying() {
@@ -221,7 +220,7 @@ func (c *Connection) lost(generation int) {
 	}
 	c.mu.Unlock()
 	if current {
-		c.log.Info("Vom Kanal getrennt.")
+		c.log.Info("Disconnected from the channel.")
 		if link != nil {
 			link.Close()
 		}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/voice"
 )
 
@@ -85,7 +86,8 @@ type client struct {
 	ws      *websocket.Conn
 	writeMu sync.Mutex
 	// geschützt durch Server.mu
-	user                         string // gesetzt, sobald angemeldet
+	user                         string    // gesetzt, sobald angemeldet
+	lang                         i18n.Lang // the app's language for texts that go to the user
 	streaming, gone, alive, dead bool
 	// nur der Lese-Thread
 	windowStart time.Time
@@ -249,6 +251,8 @@ type incoming struct {
 	Version int    `json:"version"`
 	Code    string `json:"code"`
 	Token   string `json:"token"`
+	// Lang is the language of the app ("de", "en", …), optional; texts for the user come in it
+	Lang string `json:"lang"`
 }
 
 func (s *Server) run(c *client) {
@@ -340,6 +344,11 @@ func (s *Server) keepAlive(c *client) {
 }
 
 func (s *Server) authenticate(c *client, m incoming) bool {
+	if m.Lang != "" {
+		s.mu.Lock()
+		c.lang = i18n.Parse(m.Lang)
+		s.mu.Unlock()
+	}
 	if m.Version != protocolVersion {
 		s.deny(c, CloseProtocol, "version")
 		return false
@@ -349,7 +358,7 @@ func (s *Server) authenticate(c *client, m incoming) bool {
 	if m.Type == "pair" && m.Code != "" {
 		id, secret, ok, err := s.o.Pairing.Redeem(m.Code)
 		if err != nil {
-			s.o.Log.Error("Kopplung nicht gespeichert", slog.Any("err", err))
+			s.o.Log.Error("pairing not saved", slog.Any("err", err))
 		}
 		if !ok || !s.o.Allowed(id) {
 			s.deny(c, CloseUnauthorized, "bad_code")
@@ -441,7 +450,7 @@ func (s *Server) command(c *client, command string) {
 		return
 	}
 	if err != nil {
-		c.send(errorMessage{"error", "failed", err.Error()})
+		c.send(errorMessage{"error", "failed", s.langOf(c).Text(err)})
 		return
 	}
 	c.send(s.status(c, "status"))
@@ -509,7 +518,14 @@ func (s *Server) Taken(user string) {
 	s.mu.Unlock()
 	// erst der Stand, dann die Meldung: die App beendet die Aufnahme nur, wenn sie schon weiß, dass nicht mehr gespielt wird
 	c.send(s.status(c, "status"))
-	c.send(errorMessage{"error", "taken", "Jemand anderes hat den Bot übernommen."})
+	c.send(errorMessage{"error", "taken", s.langOf(c).T("err.taken")})
+}
+
+// langOf is the language the app asked for, the default language of the bot if it asked for none.
+func (s *Server) langOf(c *client) i18n.Lang {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return c.lang
 }
 
 // Close beendet alle Wiedergaben und das Relay.

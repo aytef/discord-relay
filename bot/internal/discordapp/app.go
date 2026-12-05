@@ -2,7 +2,6 @@ package discordapp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -15,15 +14,9 @@ import (
 	"github.com/disgoorg/snowflake/v2"
 
 	"discord-relay/bot/internal/config"
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/store"
 	"discord-relay/bot/internal/voice"
-)
-
-const (
-	notAllowed = "Du darfst diesen Bot nicht benutzen."
-	dmNeeded   = "Das geht nur in der Direktnachricht an mich."
-	// ein Code oder Entkoppeln von hier würde die App abhängen, die den Bot gestartet hat; andere Geräte erreichen ihn nicht
-	localPairing = "Dieser Bot läuft lokal in der Companion-App. Sie koppelt sich selbst."
 )
 
 // Relay ist, was die Oberfläche vom WebSocket-Relay braucht.
@@ -47,6 +40,7 @@ type App struct {
 	TestTone func() [][]byte
 
 	mu        sync.Mutex
+	langs     map[string]i18n.Lang // the language each user last used, for messages that answer no interaction
 	notices   map[string]*PairingNotice
 	registrar *Registrar
 	presence  *Presence
@@ -112,12 +106,37 @@ func (a *App) onVoiceState(e *events.GuildVoiceStateUpdate) {
 	// nie im Ereignis-Thread beitreten: dort kommt auch die Bestätigung an, auf die der Beitritt wartet
 	go func() {
 		if err := a.Arbiter.Follow(context.Background(), user, channel); err != nil {
-			a.Log.Error("Nachfolgen nicht möglich", slog.Any("err", err))
+			a.Log.Error("could not follow", slog.Any("err", err))
 		}
 	}()
 }
 
-// ── Kopplung ──
+// ── Languages ──
+
+// langOf is the language for this user: the one of their Discord client, which is remembered for messages the bot sends on
+// its own (the confirmation of pairing).
+func (a *App) langOf(user string, locale discord.Locale) i18n.Lang {
+	l := i18n.FromDiscord(string(locale))
+	a.mu.Lock()
+	if a.langs == nil {
+		a.langs = map[string]i18n.Lang{}
+	}
+	a.langs[user] = l
+	a.mu.Unlock()
+	return l
+}
+
+// knownLang is the remembered language of a user, the default language if none is known yet.
+func (a *App) knownLang(user string) i18n.Lang {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if l, ok := a.langs[user]; ok {
+		return l
+	}
+	return i18n.Default()
+}
+
+// ── Pairing ──
 
 func (a *App) noticeFor(user string) *PairingNotice {
 	a.mu.Lock()
@@ -137,10 +156,10 @@ func (a *App) noticeFor(user string) *PairingNotice {
 				if err != nil {
 					return err
 				}
-				_, err = a.Client.Rest.CreateMessage(dm.ID(), PairedMessage(time.Now()).Create(false))
+				_, err = a.Client.Rest.CreateMessage(dm.ID(), PairedMessage(a.knownLang(user), time.Now()).Create(false))
 				return err
 			},
-			OnError: func(err error) { a.Log.Error("Bestätigung des Koppelns", slog.Any("err", err)) },
+			OnError: func(err error) { a.Log.Error("confirmation of pairing", slog.Any("err", err)) },
 		}
 		a.notices[user] = n
 	}
@@ -156,18 +175,18 @@ func (a *App) OnPaired(user string) {
 
 func (a *App) rememberForNotice(user string, application snowflake.ID, token string) {
 	a.noticeFor(user).Remember(func() error {
-		_, err := a.Client.Rest.CreateFollowupMessage(application, token, PairedMessage(time.Now()).Create(true))
+		_, err := a.Client.Rest.CreateFollowupMessage(application, token, PairedMessage(a.knownLang(user), time.Now()).Create(true))
 		return err
 	})
 }
 
-func (a *App) newPairing(user string) Message {
-	return PairingMessage(a.Pairing.CreateCode(user), time.Now().Add(store.CodeTTL), a.Config.PublicURL)
+func (a *App) newPairing(l i18n.Lang, user string) Message {
+	return PairingMessage(l, a.Pairing.CreateCode(user), time.Now().Add(store.CodeTTL), a.Config.PublicURL)
 }
 
-// Panel ist der Stand für diesen Benutzer.
-func (a *App) Panel(user string) Message {
-	return RelayPanel(RelayState{
+// Panel is the state for this user.
+func (a *App) Panel(user string, l i18n.Lang) Message {
+	return RelayPanel(l, RelayState{
 		Status: a.Arbiter.Status(user), Paired: a.Pairing.Paired(user), Connected: a.Relay.Connected(user),
 		Sending: a.Arbiter.Sending(user), BusyBy: a.Arbiter.BusyBy(user),
 		Manager: a.Access.IsOwner(user), FollowServers: a.Settings.FollowServers(), Local: a.Config.Local,
@@ -176,26 +195,26 @@ func (a *App) Panel(user string) Message {
 }
 
 // unpair meldet ab und sagt, ob es etwas abzumelden gab.
-func (a *App) unpair(user string) Message {
+func (a *App) unpair(l i18n.Lang, user string) Message {
 	was := a.Pairing.Paired(user)
 	if err := a.Pairing.Revoke(user); err != nil {
-		a.Log.Error("Entkoppeln", slog.Any("err", err))
+		a.Log.Error("unpair", slog.Any("err", err))
 	}
 	a.Relay.Disconnect(user)
-	return UnpairedMessage(was)
+	return UnpairedMessage(l, was)
 }
 
 // removeUser entzieht die Freischaltung; danach ist nichts mehr übrig, womit der Benutzer senden könnte.
 func (a *App) removeUser(user string) bool {
 	removed, err := a.Access.Remove(user)
 	if err != nil {
-		a.Log.Error("Freischaltung entfernen", slog.Any("err", err))
+		a.Log.Error("remove user", slog.Any("err", err))
 		return false
 	}
 	if !removed {
 		return false
 	}
-	a.unpair(user)
+	a.unpair(a.knownLang(user), user)
 	a.Arbiter.Release(user)
 	a.mu.Lock()
 	delete(a.notices, user)
@@ -217,75 +236,76 @@ func (a *App) report(what string, err error) {
 
 func (a *App) onCommand(e *events.ApplicationCommandInteractionCreate) {
 	user, name := e.User().ID.String(), e.SlashCommandInteractionData().CommandName()
-	reply := func(text string) { a.report("Antwort auf /"+name, e.CreateMessage(private(text))) }
-	send := func(m Message) { a.report("Antwort auf /"+name, e.CreateMessage(m.Create(true))) }
+	l := a.langOf(user, e.Locale())
+	reply := func(text string) { a.report("reply to /"+name, e.CreateMessage(private(text))) }
+	send := func(m Message) { a.report("reply to /"+name, e.CreateMessage(m.Create(true))) }
 	switch {
 	case !a.Access.Has(user): // wer koppeln darf, darf über den Bot Ton senden
-		reply(notAllowed)
+		reply(l.T("deny.notAllowed"))
 		return
 	// zusätzlich zur Beschränkung beim Eintragen: Discord zeigt alte Befehle noch eine Weile an
 	case DMOnly[name] && e.GuildID() != nil:
-		reply(dmNeeded)
+		reply(l.T("deny.dmNeeded"))
 		return
 	case a.Config.Local && (name == "pair" || name == "unpair"):
-		reply(localPairing)
+		reply(l.T("deny.localPairing"))
 		return
 	}
 	switch name {
 	case "relay":
-		send(a.Panel(user))
+		send(a.Panel(user, l))
 	case "pair":
 		a.rememberForNotice(user, e.ApplicationID(), e.Token())
-		send(a.newPairing(user))
+		send(a.newPairing(l, user))
 	case "unpair":
-		send(a.unpair(user))
+		send(a.unpair(l, user))
 	case "status":
-		reply(a.statusLine(user))
+		reply(a.statusLine(l, user))
 	case "join", "leave", "test":
 		if err := e.DeferCreateMessage(true); err != nil { // Beitreten kann länger als 3 s dauern
-			a.report("Antwort auf /"+name, err)
+			a.report("reply to /"+name, err)
 			return
 		}
-		text, err := a.voiceCommand(name, user)
+		text, err := a.voiceCommand(l, name, user)
 		if err != nil {
 			a.Log.Error("/"+name, slog.Any("err", err))
-			text = "Fehler: " + err.Error()
+			text = l.T("voice.errorPrefix", "message", l.Text(err))
 		}
 		_, err = a.Client.Rest.UpdateInteractionResponse(e.ApplicationID(), e.Token(), discord.MessageUpdate{Content: &text, AllowedMentions: nobody()})
-		a.report("Antwort auf /"+name, err)
+		a.report("reply to /"+name, err)
 	}
 }
 
-func (a *App) statusLine(user string) string {
+func (a *App) statusLine(l i18n.Lang, user string) string {
 	s := a.Arbiter.Status(user)
-	channel := "keiner"
+	channel := l.T("none")
 	if s.Channel != nil {
 		channel = *s.Channel
 	}
-	text := fmt.Sprintf("Kanal: %s · App gekoppelt: %s · sendet: %s · Puffer: %d · verworfen: %d · Aussetzer: %d",
-		channel, yesNo(a.Pairing.Paired(user)), yesNo(a.Arbiter.Sending(user)), s.Buffered, s.Dropped, s.Underruns)
+	text := l.T("status.line", "channel", channel, "paired", yesNo(l, a.Pairing.Paired(user)), "sending", yesNo(l, a.Arbiter.Sending(user)),
+		"buffer", fmt.Sprint(s.Buffered), "dropped", fmt.Sprint(s.Dropped), "underruns", fmt.Sprint(s.Underruns))
 	if other := a.Arbiter.BusyBy(user); other != "" {
-		text += " · belegt von <@" + other + ">"
+		text += l.T("status.occupiedBy", "user", other)
 	}
 	return text
 }
 
-func (a *App) voiceCommand(name, user string) (string, error) {
+func (a *App) voiceCommand(l i18n.Lang, name, user string) (string, error) {
 	switch name {
 	case "leave":
-		return "Bin raus.", a.Arbiter.Leave(user)
+		return l.T("voice.left"), a.Arbiter.Leave(user)
 	case "join":
 		channel, err := a.Arbiter.Join(context.Background(), user)
-		return "Bin in „" + channel.Name + "“.", err
+		return l.T("voice.joined", "channel", channel.Name), err
 	}
 	if a.Arbiter.Sending(user) {
-		return "", errors.New("Gerade sendet deine App. Stoppe sie für den Testton.")
+		return "", i18n.Errorf("voice.testBlocked")
 	}
 	if err := a.Arbiter.Start(context.Background(), user); err != nil {
 		return "", err
 	}
 	go a.playTone(user)
-	return "Testton läuft (tief, dann hoch).", nil
+	return l.T("voice.testRunning"), nil
 }
 
 // playTone liefert im Takt zu wie die App, damit auch der Puffer mitgeprüft wird.
@@ -307,30 +327,31 @@ func (a *App) playTone(user string) {
 // onComponent bedient Knöpfe und Menüs. Berechtigung wird bei JEDEM Klick geprüft: Nachrichten bleiben stehen.
 func (a *App) onComponent(e *events.ComponentInteractionCreate) {
 	id, user := e.Data.CustomID(), e.User().ID.String()
+	l := a.langOf(user, e.Locale())
 	if isManagement(id) {
 		a.onManageComponent(e)
 		return
 	}
-	refuse := func(text string) { a.report("Knopf "+id, e.CreateMessage(private(text))) }
+	refuse := func(text string) { a.report("button "+id, e.CreateMessage(private(text))) }
 	switch {
 	case !a.Access.Has(user):
-		refuse(notAllowed)
+		refuse(l.T("deny.notAllowed"))
 	case e.GuildID() != nil:
-		refuse(dmNeeded)
+		refuse(l.T("deny.dmNeeded"))
 	case a.Config.Local && (id == ButtonPair || id == ButtonUnpair):
-		refuse(localPairing)
+		refuse(l.T("deny.localPairing"))
 	case id == ButtonPair:
 		a.rememberForNotice(user, e.ApplicationID(), e.Token())
-		a.report("Knopf "+id, e.CreateMessage(a.newPairing(user).Create(true)))
+		a.report("button "+id, e.CreateMessage(a.newPairing(l, user).Create(true)))
 	case id == ButtonShow: // als eigene Nachricht, damit die Bestätigung stehen bleibt
-		a.report("Knopf "+id, e.CreateMessage(a.Panel(user).Create(true)))
+		a.report("button "+id, e.CreateMessage(a.Panel(user, l).Create(true)))
 	case id == ButtonRefresh:
-		a.report("Knopf "+id, e.UpdateMessage(a.Panel(user).Update()))
+		a.report("button "+id, e.UpdateMessage(a.Panel(user, l).Update()))
 	case id == ButtonUnpair:
-		result := a.unpair(user)
-		a.report("Knopf "+id, e.UpdateMessage(a.Panel(user).Update())) // das Panel zeigt gleich den neuen Stand
+		result := a.unpair(l, user)
+		a.report("button "+id, e.UpdateMessage(a.Panel(user, l).Update())) // das Panel zeigt gleich den neuen Stand
 		_, err := a.Client.Rest.CreateFollowupMessage(e.ApplicationID(), e.Token(), result.Create(true))
-		a.report("Knopf "+id, err)
+		a.report("button "+id, err)
 	}
 }
 
@@ -384,9 +405,9 @@ func (a *App) Setup() {
 		OnError: func(target uint64, err error) {
 			where := "global"
 			if target != 0 {
-				where = fmt.Sprintf("Server %d", target)
+				where = fmt.Sprintf("server %d", target)
 			}
-			a.Log.Error(fmt.Sprintf("Slash-Befehle (%s) nicht eingetragen. Bot mit diesem Link (neu) einladen: %s Nächster Versuch in 60 s.", where, Invite(a.Client.ApplicationID)), slog.Any("err", err))
+			a.Log.Error(fmt.Sprintf("Slash commands (%s) not registered. Invite the bot (again) with this link: %s Next try in 60 s.", where, Invite(a.Client.ApplicationID)), slog.Any("err", err))
 		},
 	}
 	names := map[string]string{}
@@ -420,6 +441,6 @@ func (a *App) Setup() {
 
 func (a *App) keepPresence() {
 	for ; ; time.Sleep(3 * time.Second) {
-		a.report("Statusanzeige", a.presence.Update())
+		a.report("presence", a.presence.Update())
 	}
 }

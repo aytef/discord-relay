@@ -1,5 +1,5 @@
-# Discord-Musik-Relay (Bot). Start:  docker compose up -d --build     Logs:  docker compose logs -f
-# Der Reverse Proxy (TLS) läuft davor; er muss WebSockets durchreichen. Beispiele: README.md.
+# Discord audio relay (bot). Start:  docker compose up -d --build     Logs:  docker compose logs -f
+# The reverse proxy (TLS) runs in front of it and must pass WebSockets through. Examples: README.md.
 name: discord-relay
 services:
   bot:
@@ -8,11 +8,12 @@ services:
     container_name: discord-relay-bot
     restart: unless-stopped
     environment:
-      DISCORD_TOKEN: ${DISCORD_TOKEN:?in .env setzen}
-      DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?in .env setzen}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?set it in .env}
+      DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?set it in .env}
       PUBLIC_URL: ${PUBLIC_URL:-}
       PORT: "8790"
-      # 1 = zusätzlich die Schritte der Sprachverschlüsselung protokollieren (ohne Werte)
+      # 1 = additionally log the steps of the voice encryption (without values)
+      BOT_LANGUAGE: ${BOT_LANGUAGE:-}
       RELAY_DEBUG: ${RELAY_DEBUG:-}
     ports:
       - "${BIND_IP:-127.0.0.1}:${PORT:-8790}:8790"

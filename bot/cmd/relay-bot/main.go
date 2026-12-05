@@ -26,6 +26,7 @@ import (
 
 	"discord-relay/bot/internal/config"
 	"discord-relay/bot/internal/discordapp"
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/local"
 	"discord-relay/bot/internal/relay"
 	"discord-relay/bot/internal/store"
@@ -70,9 +71,13 @@ func run() int {
 		}
 		return 1
 	}
+	i18n.SetDefault(env["BOT_LANGUAGE"]) // also for the messages about a failed start; the file may still set it (below)
 	cfg, err := config.Load(env)
+	if err == nil {
+		i18n.SetDefault(cfg.Language)
+	}
 	if err != nil {
-		return fail(config.Config{Local: env["RELAY_LOCAL"] == "1"}, "Einstellungen", err, local.Error{Event: "error", Code: "config", Message: err.Error()})
+		return fail(config.Config{Local: env["RELAY_LOCAL"] == "1"}, "settings", err, local.Error{Event: "error", Code: "config", Message: err.Error()})
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -97,7 +102,7 @@ func run() int {
 		bot.WithVoiceManagerConfigOpts(voiceOptions...),
 	)
 	if err != nil { // Token unlesbar oder Discord nicht erreichbar
-		return fail(cfg, "Discord-Client", err, local.ClientFailure(err))
+		return fail(cfg, "Discord client", err, local.ClientFailure(err))
 	}
 
 	app := &discordapp.App{Client: client, Config: cfg, Access: access, Pairing: pairing, Settings: settings, Log: log, TestTone: voice.TestTone}
@@ -123,7 +128,7 @@ func run() int {
 		if e.User.Discriminator != "" && e.User.Discriminator != "0" {
 			name += "#" + e.User.Discriminator
 		}
-		log.Info(fmt.Sprintf("Angemeldet als %s, auf %d Server(n). Weitere hinzufügen: %s", name, len(e.Guilds), invite))
+		log.Info(fmt.Sprintf("Logged in as %s, on %d server(s). Add more: %s", name, len(e.Guilds), invite))
 		if cfg.Local {
 			local.Emit(os.Stdout, local.Ready{Event: "ready", Port: server.Port, Code: pairing.CreateCode(cfg.OwnerID), Bot: name, Invite: invite, Servers: len(e.Guilds)})
 		}
@@ -134,12 +139,12 @@ func run() int {
 		}
 	})...)
 
-	log.Info(fmt.Sprintf("Relay hört auf %s:%d (WebSocket unter /relay)", cfg.Host, server.Port))
+	log.Info(fmt.Sprintf("Relay listening on %s:%d (WebSocket at /relay)", cfg.Host, server.Port))
 	if err := client.OpenGateway(ctx); err != nil {
 		if ctx.Err() != nil {
 			return 0
 		}
-		return fail(cfg, "Anmeldung bei Discord", err, local.Failure(err))
+		return fail(cfg, "login to Discord", err, local.Failure(err))
 	}
 	<-ctx.Done()
 

@@ -6,12 +6,22 @@ import (
 	"time"
 
 	"github.com/disgoorg/disgo/discord"
+
+	"discord-relay/bot/internal/i18n"
 )
 
-// Alles rund um die App geht global ein, weil nur globale Befehle in der DM mit dem Bot erscheinen. Alles rund um den
-// Sprachkanal geht je Server ein: so ist es sofort da, auch auf einem gerade erst hinzugefügten Server.
-func command(name, description string, contexts ...discord.InteractionContextType) discord.ApplicationCommandCreate {
-	return discord.SlashCommandCreate{Name: name, Description: description, Contexts: contexts,
+// Everything around the app is registered globally because only global commands show up in the DM with the bot. Everything around
+// the voice channel is registered per server: it is there immediately, also on a server that was just added.
+// The command names are the same in every language; Discord shows the description in the language of the user's client.
+func command(name string, contexts ...discord.InteractionContextType) discord.ApplicationCommandCreate {
+	key := "cmd." + name
+	localized := map[discord.Locale]string{}
+	for _, code := range i18n.Codes() {
+		for _, locale := range i18n.DiscordLocales(code) {
+			localized[discord.Locale(locale)] = i18n.Parse(code).T(key)
+		}
+	}
+	return discord.SlashCommandCreate{Name: name, Description: i18n.Parse(i18n.Fallback).T(key), DescriptionLocalizations: localized, Contexts: contexts,
 		IntegrationTypes: []discord.ApplicationIntegrationType{discord.ApplicationIntegrationTypeGuildInstall}}
 }
 
@@ -20,19 +30,19 @@ const (
 	botDM   = discord.InteractionContextTypeBotDM
 )
 
-// GlobalCommands: koppeln nur per DM, der Code taucht so nie auf einem Server auf.
+// GlobalCommands: pairing only by DM, so the code never shows up on a server.
 var GlobalCommands = []discord.ApplicationCommandCreate{
-	command("relay", "Status der App mit Knöpfen zum Koppeln und Entkoppeln", botDM),
-	command("pair", "Einmalcode, um die Companion-App zu koppeln", botDM),
-	command("unpair", "Gekoppelte App abmelden", botDM),
-	command("status", "Zustand anzeigen", botDM, inGuild),
+	command("relay", botDM),
+	command("pair", botDM),
+	command("unpair", botDM),
+	command("status", botDM, inGuild),
 }
 
-// GuildCommands rund um den Sprachkanal.
+// GuildCommands around the voice channel.
 var GuildCommands = []discord.ApplicationCommandCreate{
-	command("join", "Kommt in deinen Sprachkanal", inGuild),
-	command("leave", "Verlässt den Sprachkanal", inGuild),
-	command("test", "Spielt einen kurzen Testton", inGuild),
+	command("join", inGuild),
+	command("leave", inGuild),
+	command("test", inGuild),
 }
 
 // DMOnly sind die Befehle, die nur in der Direktnachricht gehen.

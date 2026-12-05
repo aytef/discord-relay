@@ -7,6 +7,7 @@ import (
 
 	"github.com/disgoorg/disgo/discord"
 
+	"discord-relay/bot/internal/i18n"
 	"discord-relay/bot/internal/store"
 	"discord-relay/bot/internal/voice"
 )
@@ -74,15 +75,15 @@ func field(name, value string, inline bool) discord.EmbedField {
 // als Codeblock: Discord bietet dann einen Knopf zum Kopieren an
 func block(text string) string { return "```\n" + text + "\n```" }
 
-// PairingMessage ist die Antwort auf /pair. Discord zeigt aus expires selbst „in 5 Minuten“ und zählt herunter.
-func PairingMessage(code string, expires time.Time, publicURL string) Message {
+// PairingMessage is the reply to /pair. Discord itself shows "in 5 minutes" from the expiry time and counts down.
+func PairingMessage(l i18n.Lang, code string, expires time.Time, publicURL string) Message {
 	var fields []discord.EmbedField
 	if publicURL != "" {
-		fields = append(fields, field("Server-Adresse", block(publicURL), false))
+		fields = append(fields, field(l.T("pairing.serverAddress"), block(publicURL), false))
 	}
-	fields = append(fields, field("Code", block(code), false), field("Gültig", fmt.Sprintf("Läuft <t:%d:R> ab und gilt nur einmal.", expires.Unix()), false))
-	return Message{Embeds: []discord.Embed{{Color: accent, Title: "Companion-App koppeln", Description: "Gib diese Angaben in der App ein.",
-		Fields: fields, Footer: &discord.EmbedFooter{Text: "Eine bisher gekoppelte App wird beim Einlösen abgemeldet."}}}}
+	fields = append(fields, field(l.T("pairing.code"), block(code), false), field(l.T("pairing.valid"), l.T("pairing.expires", "time", fmt.Sprint(expires.Unix())), false))
+	return Message{Embeds: []discord.Embed{{Color: accent, Title: l.T("pairing.title"), Description: l.T("pairing.description"),
+		Fields: fields, Footer: &discord.EmbedFooter{Text: l.T("pairing.footer")}}}}
 }
 
 // RelayState ist, was das Panel zeigt.
@@ -99,11 +100,11 @@ type RelayState struct {
 	Invite string
 }
 
-func yesNo(v bool) string {
+func yesNo(l i18n.Lang, v bool) string {
 	if v {
-		return "ja"
+		return l.T("yes")
 	}
-	return "nein"
+	return l.T("no")
 }
 
 func truncate(s string, n int) string {
@@ -113,79 +114,79 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// RelayPanel ist die Antwort auf /relay: Zustand auf einen Blick, darunter Koppeln, Entkoppeln und Aktualisieren.
-func RelayPanel(s RelayState, now time.Time) Message {
-	color, summary := yellow, "Gekoppelt, aber die App ist gerade nicht verbunden."
+// RelayPanel is the reply to /relay: the state at a glance, below it pair, unpair and refresh.
+func RelayPanel(l i18n.Lang, s RelayState, now time.Time) Message {
+	color, summary := yellow, l.T("panel.summary.disconnected")
 	switch {
 	case !s.Paired:
-		color, summary = red, "Keine App gekoppelt."
+		color, summary = red, l.T("panel.summary.notPaired")
 	case s.Connected:
-		color, summary = green, "Die App ist verbunden."
+		color, summary = green, l.T("panel.summary.connected")
 	}
 	channel := "–"
 	if s.Channel != nil && *s.Channel != "" {
 		channel = truncate(*s.Channel, 100)
 	}
-	mode := "Über einen Server"
+	mode := l.T("panel.mode.server")
 	if s.Local {
-		mode = "Lokal in der Companion-App"
+		mode = l.T("panel.mode.local")
 	}
-	fields := []discord.EmbedField{field("Betrieb", mode, true), field("Gekoppelt", yesNo(s.Paired), true), field("App verbunden", yesNo(s.Connected), true),
-		field("Sendet", yesNo(s.Sending), true), field("Sprachkanal", channel, true)}
+	fields := []discord.EmbedField{field(l.T("panel.mode"), mode, true), field(l.T("panel.paired"), yesNo(l, s.Paired), true), field(l.T("panel.appConnected"), yesNo(l, s.Connected), true),
+		field(l.T("panel.sending"), yesNo(l, s.Sending), true), field(l.T("panel.voiceChannel"), channel, true)}
 	if s.BusyBy != "" {
-		fields = append(fields, field("Bot belegt von", "<@"+s.BusyBy+">", true))
+		fields = append(fields, field(l.T("panel.busyBy"), "<@"+s.BusyBy+">", true))
 	}
 	if s.Sending {
-		fields = append(fields, field("Puffer", fmt.Sprintf("%d ms", s.Buffered*voice.FrameMS), true),
-			field("Aussetzer · verworfen", fmt.Sprintf("%d · %d", s.Underruns, s.Dropped), true))
+		fields = append(fields, field(l.T("panel.buffer"), fmt.Sprintf("%d ms", s.Buffered*voice.FrameMS), true),
+			field(l.T("panel.dropouts"), fmt.Sprintf("%d · %d", s.Underruns, s.Dropped), true))
 	}
-	pairLabel := "Koppeln"
+	pairLabel := l.T("panel.btn.pair")
 	if s.Paired {
-		pairLabel = "Neu koppeln"
+		pairLabel = l.T("panel.btn.repair")
 	}
 	var own []discord.InteractiveComponent
 	if !s.Local {
-		own = append(own, discord.NewPrimaryButton(pairLabel, ButtonPair), discord.NewDangerButton("Entkoppeln", ButtonUnpair).WithDisabled(!s.Paired))
+		own = append(own, discord.NewPrimaryButton(pairLabel, ButtonPair), discord.NewDangerButton(l.T("panel.btn.unpair"), ButtonUnpair).WithDisabled(!s.Paired))
 	}
-	rows := []discord.LayoutComponent{discord.NewActionRow(append(own, discord.NewSecondaryButton("Aktualisieren", ButtonRefresh))...)}
+	rows := []discord.LayoutComponent{discord.NewActionRow(append(own, discord.NewSecondaryButton(l.T("panel.btn.refresh"), ButtonRefresh))...)}
 	if s.Manager {
-		state, follow := "aus", discord.NewSuccessButton("Serverfolgen einschalten", UsersFollow)
+		state, follow := l.T("panel.off"), discord.NewSuccessButton(l.T("panel.btn.followOn"), UsersFollow)
 		if s.FollowServers {
-			state, follow = "an", discord.NewSecondaryButton("Serverfolgen ausschalten", UsersFollow)
+			state, follow = l.T("panel.on"), discord.NewSecondaryButton(l.T("panel.btn.followOff"), UsersFollow)
 		}
-		fields = append(fields, field("Serverfolgen", state, true))
-		// eigene Reihe: so sind die Verwalter-Optionen von den eigenen Knöpfen getrennt
+		fields = append(fields, field(l.T("panel.followServers"), state, true))
+		// its own row: the manager options are kept apart from the buttons everybody has
 		var options []discord.InteractiveComponent
 		if !s.Local {
-			options = append(options, discord.NewSecondaryButton("Benutzer verwalten", UsersOpen))
+			options = append(options, discord.NewSecondaryButton(l.T("panel.btn.users"), UsersOpen))
 		}
 		options = append(options, follow)
-		// ein Link-Knopf öffnet nur die Adresse: er hat keine Kennung und löst beim Bot nichts aus
+		// a link button only opens the address: it has no id and triggers nothing at the bot
 		if !s.Local && s.Invite != "" {
-			options = append(options, discord.NewLinkButton("Bot einladen", s.Invite))
+			options = append(options, discord.NewLinkButton(l.T("panel.btn.invite"), s.Invite))
 		}
 		rows = append(rows, discord.NewActionRow(options...))
 	}
-	return Message{Embeds: []discord.Embed{{Color: color, Title: "Relay-Status",
-		Description: fmt.Sprintf("%s\nStand: <t:%d:T>", summary, now.Unix()), Fields: fields}}, Components: rows}
+	return Message{Embeds: []discord.Embed{{Color: color, Title: l.T("panel.title"),
+		Description: fmt.Sprintf("%s\n%s", summary, l.T("panel.asOf", "time", fmt.Sprint(now.Unix()))), Fields: fields}}, Components: rows}
 }
 
 // UnpairedMessage nach dem Entkoppeln.
-func UnpairedMessage(wasPaired bool) Message {
-	title, text := "Keine App gekoppelt", "Es gab nichts abzumelden. Zum Koppeln: /pair"
+func UnpairedMessage(l i18n.Lang, wasPaired bool) Message {
+	title, text := l.T("unpaired.nothing.title"), l.T("unpaired.nothing.text")
 	if wasPaired {
-		title, text = "App entkoppelt", "Die App wurde abgemeldet und kann nichts mehr senden. Zum erneuten Koppeln: /pair"
+		title, text = l.T("unpaired.done.title"), l.T("unpaired.done.text")
 	}
 	return Message{Embeds: []discord.Embed{{Color: red, Title: title, Description: text}}}
 }
 
-// PairedMessage, sobald die App den Code eingelöst hat.
-func PairedMessage(now time.Time) Message {
+// PairedMessage as soon as the app has redeemed the code.
+func PairedMessage(l i18n.Lang, now time.Time) Message {
 	return Message{
-		Embeds: []discord.Embed{{Color: green, Title: "App erfolgreich gekoppelt",
-			Description: "Die Companion-App ist verbunden. Tritt einem Sprachkanal bei und drücke in der App auf Start.",
-			Footer:      &discord.EmbedFooter{Text: "Warst du das nicht? Mit /unpair sofort abmelden."}, Timestamp: &now}},
-		Components: []discord.LayoutComponent{discord.NewActionRow(discord.NewPrimaryButton("Relay-Status anzeigen", ButtonShow))},
+		Embeds: []discord.Embed{{Color: green, Title: l.T("paired.title"),
+			Description: l.T("paired.description"),
+			Footer:      &discord.EmbedFooter{Text: l.T("paired.footer")}, Timestamp: &now}},
+		Components: []discord.LayoutComponent{discord.NewActionRow(discord.NewPrimaryButton(l.T("paired.btn.show"), ButtonShow))},
 	}
 }
 
@@ -204,8 +205,8 @@ func menu(id, placeholder string, ids, labels []string) discord.LayoutComponent 
 }
 
 // UsersMessage ist die Benutzerverwaltung: wer freigeschaltet ist, Hinzufügen, Entfernen und zurück zum Status.
-func UsersMessage(users []store.AllowedUser, view UsersView) Message {
-	list := "Außer dir ist niemand freigeschaltet."
+func UsersMessage(l i18n.Lang, users []store.AllowedUser, view UsersView) Message {
+	list := l.T("users.none")
 	if len(users) > 0 {
 		lines := make([]string, len(users))
 		for i, u := range users {
@@ -213,7 +214,7 @@ func UsersMessage(users []store.AllowedUser, view UsersView) Message {
 		}
 		list = strings.Join(lines, "\n")
 	}
-	text := list + "\n\nDu als Verwalter darfst immer."
+	text := list + "\n\n" + l.T("users.managerAlways")
 	if view.Notice != "" {
 		text += "\n\n**" + view.Notice + "**"
 	}
@@ -223,26 +224,26 @@ func UsersMessage(users []store.AllowedUser, view UsersView) Message {
 		for _, c := range view.Candidates {
 			ids, labels = append(ids, c.ID), append(labels, fmt.Sprintf("%s (%s)", c.Name, c.Username))
 		}
-		rows = append(rows, menu(UsersPick, "Wen freischalten?", ids, labels))
+		rows = append(rows, menu(UsersPick, l.T("users.pickPlaceholder"), ids, labels))
 	}
 	if len(users) > 0 {
 		var ids, labels []string
 		for _, u := range users {
 			ids, labels = append(ids, u.ID), append(labels, u.Name)
 		}
-		rows = append(rows, menu(UsersRemove, "Benutzer entfernen …", ids, labels))
+		rows = append(rows, menu(UsersRemove, l.T("users.removePlaceholder"), ids, labels))
 	}
 	rows = append(rows, discord.NewActionRow(
-		discord.NewPrimaryButton("Hinzufügen", UsersAdd).WithDisabled(len(users) >= store.MaxAllowed),
-		discord.NewSecondaryButton("Zurück zum Status", UsersBack),
+		discord.NewPrimaryButton(l.T("users.btn.add"), UsersAdd).WithDisabled(len(users) >= store.MaxAllowed),
+		discord.NewSecondaryButton(l.T("users.btn.back"), UsersBack),
 	))
-	return Message{Embeds: []discord.Embed{{Color: accent, Title: "Benutzer verwalten", Description: text,
-		Footer: &discord.EmbedFooter{Text: fmt.Sprintf("%d von %d", len(users), store.MaxAllowed)}}}, Components: rows}
+	return Message{Embeds: []discord.Embed{{Color: accent, Title: l.T("users.title"), Description: text,
+		Footer: &discord.EmbedFooter{Text: l.T("users.count", "n", fmt.Sprint(len(users)), "max", fmt.Sprint(store.MaxAllowed))}}}, Components: rows}
 }
 
 // AddUserModal ist das Eingabefenster hinter „Hinzufügen“.
-func AddUserModal() discord.ModalCreate {
-	input := discord.NewShortTextInput(UsersInput).WithRequired(true).WithMaxLength(40).WithPlaceholder("z. B. max.muster oder 123456789012345678")
-	return discord.NewModalCreate(UsersModal, "Benutzer freischalten",
-		discord.NewLabel("Benutzername oder Benutzer-ID", input).WithDescription("Die Person muss auf einem Server mit dem Bot sein."))
+func AddUserModal(l i18n.Lang) discord.ModalCreate {
+	input := discord.NewShortTextInput(UsersInput).WithRequired(true).WithMaxLength(40).WithPlaceholder(l.T("users.modal.placeholder"))
+	return discord.NewModalCreate(UsersModal, l.T("users.modal.title"),
+		discord.NewLabel(l.T("users.modal.label"), input).WithDescription(l.T("users.modal.description")))
 }

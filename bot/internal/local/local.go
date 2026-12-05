@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/gorilla/websocket"
+
+	"discord-relay/bot/internal/i18n"
 )
 
 // Prefix kennzeichnet Meldungen an die App.
@@ -54,7 +56,7 @@ func Failure(err error) Error {
 	case errors.As(err, &closed) && closed.Code == 4004:
 		return TokenRejected()
 	case errors.As(err, &network):
-		return Error{"error", "network", "Discord ist nicht erreichbar. Prüfe die Internetverbindung."}
+		return Error{"error", "network", i18n.Default().T("local.network")}
 	}
 	message := []rune(err.Error())
 	if len(message) > 300 {
@@ -74,7 +76,7 @@ func ClientFailure(err error) Error {
 
 // TokenRejected ist die Meldung zu einem Token, den Discord nicht annimmt.
 func TokenRejected() Error {
-	return Error{"error", "token", "Discord lehnt den Bot-Token ab. Bitte neu kopieren."}
+	return Error{"error", "token", i18n.Default().T("local.token")}
 }
 
 // WatchParent ruft gone auf, sobald die Eingabe endet: die App ist beendet oder abgestürzt, ihr Ende der Leitung ist zu.

@@ -16,6 +16,9 @@ type Config struct {
 	Port                                     int
 	// Local: von der Companion-App als Beiprogramm gestartet (siehe Paket local).
 	Local bool
+	// Language is the default language of the bot (BOT_LANGUAGE, for example "de"); empty means English. Users see the
+	// language of their own Discord client; this one is used where that is unknown, such as the presence.
+	Language string
 }
 
 var envLine = regexp.MustCompile(`^\s*([A-Z_]+)\s*=\s*(.*?)\s*$`)
@@ -57,14 +60,14 @@ func Load(env map[string]string) (Config, error) {
 		v := get(name)
 		if missing == nil {
 			if v == "" {
-				missing = fmt.Errorf("%s fehlt (siehe .env.example)", name)
+				missing = fmt.Errorf("%s is missing (see .env.example)", name)
 			} else if pattern != nil && !pattern.MatchString(v) {
-				missing = fmt.Errorf("%s hat nicht das erwartete Format", name)
+				missing = fmt.Errorf("%s does not have the expected format", name)
 			}
 		}
 		return v
 	}
-	c := Config{Token: need("DISCORD_TOKEN", nil), OwnerID: need("DISCORD_OWNER_ID", snowflake), Local: local}
+	c := Config{Token: need("DISCORD_TOKEN", nil), OwnerID: need("DISCORD_OWNER_ID", snowflake), Local: local, Language: get("BOT_LANGUAGE")}
 	if local {
 		// niemals aus dem Netz erreichbar, egal was in der Umgebung steht; freier Port, die App erfährt ihn
 		c.Host, c.DataDir = "127.0.0.1", need("DATA_DIR", nil)
@@ -79,7 +82,7 @@ func Load(env map[string]string) (Config, error) {
 		if raw := get("PORT"); raw != "" {
 			port, err := strconv.Atoi(raw)
 			if err != nil || port < 1 || port > 65535 {
-				return Config{}, fmt.Errorf("PORT ungültig")
+				return Config{}, fmt.Errorf("PORT is invalid")
 			}
 			c.Port = port
 		}

@@ -2,17 +2,17 @@ package voice
 
 import (
 	"context"
-	"errors"
+	"discord-relay/bot/internal/i18n"
 	"sync"
 )
 
 // Es gibt nur EINE Sprachverbindung, aber mehrere Benutzer. Der Arbiter weiß, wem der Bot gerade gehört: Während jemand
 // sendet, werden andere abgewiesen; nur der Verwalter darf übernehmen. Sendet niemand, bekommt ihn der Nächste.
 
-// ErrBusy: der Bot ist gerade vergeben.
-var ErrBusy = errors.New("Der Bot wird gerade von jemand anderem benutzt.")
+// ErrBusy: the bot is occupied right now.
+var ErrBusy = i18n.Errorf("err.busy")
 
-var errNotInVoice = errors.New("Du bist in keinem Sprachkanal: tritt einem bei und starte dann erneut")
+var errNotInVoice = i18n.Errorf("err.notInVoice")
 
 // Voice ist die eine Sprachverbindung (Connection; in den Tests nachgestellt).
 type Voice interface {

@@ -190,7 +190,7 @@ func TestOhneRechteImZielBleibtErUndSpaetereWechselGehen(t *testing.T) {
 	must(t, c.Start(ctx, ch(101)))
 	locked := ch(201)
 	locked.Joinable = false
-	if err := c.Follow(ctx, locked); err == nil || !strings.Contains(err.Error(), "nicht betreten") {
+	if err := c.Follow(ctx, locked); err == nil || !strings.Contains(err.Error(), "not allowed to enter") {
 		t.Fatal(err)
 	}
 	expect(t, f.channels(), []snowflake.ID{101})
@@ -239,7 +239,7 @@ func TestVerlassenBrichtEinenLaufendenBeitrittAb(t *testing.T) {
 func TestFehlgeschlagenerBeitrittUndRauswurfRaeumenAuf(t *testing.T) {
 	f, c := setup(nil)
 	f.fail = true
-	if err := c.Start(ctx, ch(101)); err == nil || !strings.Contains(err.Error(), "nicht zustande") || c.Busy() || c.Status().Channel != nil {
+	if err := c.Start(ctx, ch(101)); err == nil || !strings.Contains(err.Error(), "could not be set up") || c.Busy() || c.Status().Channel != nil {
 		t.Fatal(err)
 	}
 	f.fail = false
