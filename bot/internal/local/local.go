@@ -1,4 +1,4 @@
-// Package local ist der Betrieb als Beiprogramm der Companion-App (Schnittstelle: docs/LOKALER-BOT.md). Die App gibt alles
+// Package local ist der Betrieb als Beiprogramm der Companion-App (Schnittstelle: README, Abschnitt „The bot“). Die App gibt alles
 // über Umgebungsvariablen vor, liest Zeilen „@relay {JSON}“ aus der Standardausgabe und hält die Standardeingabe offen.
 package local
 

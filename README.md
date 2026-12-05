@@ -8,14 +8,12 @@ Windows: program → companion app (capture, Opus) ──wss──▶ reverse pr
 
 | Folder | Contents |
 |---|---|
-| `bot/` | Discord bot and WebSocket relay in **Go**. Passes the Opus packets through without re-encoding (no FFmpeg). Details: [bot/README.md](bot/README.md) |
+| `bot/` | Discord bot and WebSocket relay in **Go**. Passes the Opus packets through without re-encoding (no FFmpeg). See [The bot](#the-bot) |
 | `app/core/` | Platform-independent core of the app (timing, Opus, connection, program selection), testable on Linux |
 | `app/src-tauri/`, `app/ui/` | Desktop app (Tauri): capture through WASAPI process loopback on Windows and Core Audio on macOS, plus the user interface |
-| `PROTOCOL.md` | Protocol between app and bot |
-| `docs/` | Release notes, local bot, macOS |
+| `docs/` | Release notes |
 
-> **Note:** The app's interface and most of the sub-documents (`bot/README.md`, `PROTOCOL.md`, `docs/`) are currently in German. This README and the release notes are in English.
-> Interface labels are quoted below in their German wording, with the meaning in brackets.
+> **Note:** The app's interface is currently in German. Its labels are quoted below in their German wording, with the meaning in brackets.
 
 `DISCORD_OWNER_ID` is the **manager**. The manager can allow further users (see [Several users](#several-users)). Each user has exactly one paired device. The bot runs on
 **any number of servers**: it joins the voice channel you are in and follows you when you switch, also to another server.
@@ -47,7 +45,7 @@ after a reload (Ctrl+R). Only you see the replies.
 connection is up again. After `/leave` it stays away until you start again or run `/join`. If you leave the voice channel, or go to a server without
 the bot (or into a channel it may not enter), it stays where it is.
 
-Without Docker: see [bot/README.md](bot/README.md).
+Without Docker: see [The bot](#the-bot).
 
 ### Several users
 
@@ -105,7 +103,7 @@ Requirements on **Windows**:
 - [Bun](https://bun.sh) on the PATH, for the interface (`winget install Oven-sh.Bun`)
 - [Go](https://go.dev/dl) 1.26 or later on the PATH, for the bot (`winget install GoLang.Go`)
 
-On **macOS** (14.4 or later, Apple Silicon) see [docs/MACOS.md](docs/MACOS.md).
+On **macOS** (14.4 or later, Apple Silicon) see [macOS](#macos).
 
 Then:
 
@@ -179,6 +177,89 @@ You do not have to pair anything; `/pair` is disabled for this bot. Under `/rela
 
 Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
 
+## The bot
+
+Layout of `bot/`:
+
+| Folder | Contents |
+|---|---|
+| `cmd/relay-bot/` | Entry point and wiring; `relay-bot health` is used by Docker |
+| `internal/config/`, `internal/local/` | Settings; operation as a sidecar of the app |
+| `internal/store/` | Pairing, allowed users, settings (`pairing.json`, `allowed.json`, `settings.json`) |
+| `internal/relay/` | WebSocket to the app, see [Protocol](#protocol) |
+| `internal/voice/` | Voice connection, who owns the bot, jitter buffer, test tone; only `disgo.go` knows the library |
+| `internal/discordapp/` | Commands, embeds, management, status display |
+| `tools/sidecar/` | Builds the sidecar program of the app |
+
+**Without Docker:** `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o dist/relay-bot ./cmd/relay-bot`, then start it with a `.env`.
+**Never run two bots with the same token at the same time.**
+`RELAY_DEBUG=1` additionally logs the *steps* of the voice encryption, without values.
+**Never enable the library's debug log level:** disgo would then write every message including the bot token to the log, and dave-go the beginnings of secret keys. Keep this in mind when changing
+logging (`internal/voice/davelog.go`).
+
+**As a sidecar of the app:** `bun tools/build-app.ts` builds the app together with the bot (result in `build/`). The bot alone: `go run ./tools/sidecar`
+(any target from any machine through `TAURI_ENV_TARGET_TRIPLE`); `cargo tauri build` builds it itself. The app starts it with `RELAY_LOCAL=1`, `DISCORD_TOKEN`,
+`DISCORD_OWNER_ID` and `DATA_DIR`, keeps its standard input open as a lifeline (the bot ends when it closes) and reads `@relay {JSON}` lines (`ready`, `servers`, `error`) from its standard output.
+A channel change, also on the same server, rebuilds the voice connection: a short gap and a new key exchange.
+
+**Size:** Windows x64 12.2 MB, macOS arm64 11.4 MB, Docker image 22.7 MB.
+
+**Libraries:** [disgo](https://github.com/disgoorg/disgo) (Discord and voice connection) and for DAVE encryption [dave-go](https://github.com/thomas-vilte/dave-go) (Apache 2.0) with [mls-go](https://github.com/thomas-vilte/mls-go) (MIT).
+**Risk:** the two DAVE libraries come from a single author, are young, and I found no independent audit. They were only checked roughly: no network or CGO access outside the tests;
+file access only in mls-go's storage package, which dave-go does not use. The versions are pinned in `go.mod`/`go.sum`; look at the difference before updating.
+
+## Protocol
+
+One WebSocket connection on `/relay`, through the reverse proxy with TLS (`wss://`). Text messages are JSON, binary messages are **exactly one Opus packet**: 20 ms, 48 kHz, stereo, at most 4000 bytes.
+
+**Login (first message, within 5 s)**
+
+| App → bot | Reply |
+|---|---|
+| `{"type":"pair","version":1,"code":"ABCD-EFGH"}` | `{"type":"paired","token":"…"}`, then `ready` |
+| `{"type":"hello","version":1,"token":"…"}` | `ready` |
+
+The key is never part of the address (proxies log addresses). Requests with an `Origin` header (browsers) are rejected.
+
+**Afterwards**
+
+| App → bot | Effect |
+|---|---|
+| `{"type":"start"}` | The bot joins your voice channel if needed and plays |
+| binary message | one Opus packet (dropped before `start`) |
+| `{"type":"stop"}` | Playback off, the bot stays in the channel for another 5 minutes |
+| `{"type":"leave"}` | The bot leaves the channel |
+
+Bot → app: `ready` and `status` (every 2 s and after commands):
+`{"type":"status","streaming":true,"channel":"Lounge","buffered":6,"dropped":0,"underruns":0}`.
+Errors: `{"type":"error","code":"…","message":"…"}`.
+
+A key belongs to one user; several users can be connected at once. Only whoever currently owns the bot sees `channel` and the measurements. If the manager takes over the bot while the app is sending,
+`status` with `streaming:false` comes first, then `error` with `code:"taken"`.
+
+| Close code | Meaning | Should the app reconnect? |
+|---|---|---|
+| 4000 | Protocol error / wrong version | no |
+| 4001 | Not (or no longer) allowed, wrong code | no, pair again |
+| 4002 | Another device **of the same user** took over | no |
+| 4003 | Login too late | yes |
+| anything else | Network, restart, proxy | yes, with a growing pause |
+
+While the computer is silent the app keeps sending (Opus packets with silence) so the buffer does not run empty.
+
+## macOS
+
+Requirements: macOS 14.4 or later on Apple Silicon (`aarch64-apple-darwin`), Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs), [Bun](https://bun.sh), [Go](https://go.dev/dl) 1.26 or later and CMake (`brew install cmake`).
+
+    cargo install tauri-cli --version "^2" --locked
+    cd app/src-tauri
+    cargo tauri dev            # to try it out
+    cargo tauri build          # app and DMG: app/target/release/bundle/
+
+Capture and "muted here" use Core Audio process taps, which can mute the original themselves (no 0.1 % workaround as on Windows). macOS asks for permission to capture audio on first use
+(text in `app/src-tauri/Info.plist`); with `cargo tauri dev` it may attribute the request to the terminal, so test with the built app. Helper processes (Safari, Chrome) are grouped under their program through
+`responsibility_get_pid_responsible_for_pid`, which is **not a public Apple interface**: if it goes away, each helper process appears on its own. The key is kept in the keychain.
+
 ## Legal
 
 Many music and video services do not allow their content to be forwarded to others in their terms. Check that and Discord's rules
@@ -197,8 +278,8 @@ before you share content that is not yours.
 
 Verified on Linux: bot and relay (tests), Opus and timing, app core against the real relay and the audio player including a restart of the bot,
 Windows code with compiler and linter (target `x86_64-pc-windows-gnu`), interface (built, with the app's CSP) against a simulated Tauri bridge.
-Confirmed in Discord: the voice connection (`/test`) and operation with the app.
-**Still to verify on Windows:** "hier stumm" (muted here): volume and sound in the channel, how quiet it is on the computer, whether the old volume comes back.
+Verified in Discord with the Go bot: slash commands, embeds, user management, status display, playback from the app, following across channel and server changes.
+Verified on Windows: "hier stumm" (muted here), including volume and sound in the channel and the restore of the old volume.
 
 ## License
 

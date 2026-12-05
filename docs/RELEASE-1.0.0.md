@@ -48,7 +48,7 @@ The project was developed privately as "discord-relay" (companion app 0.1.0 and 
 
 - The bot is Go only. The earlier Bun variant was removed; the Go bot lives in `bot/`
 - One `compose.yaml` and one build script (`bun tools/build-app.ts`, result in `build/`)
-- English README and release notes, MIT license, public repository address in the app's info tab
+- English README (protocol, bot and macOS notes folded into it) and release notes, MIT license, public repository address in the app's info tab
 
 ## Requirements
 
@@ -66,7 +66,7 @@ The project was developed privately as "discord-relay" (companion app 0.1.0 and 
 - "All computer audio" also contains the voices from Discord and causes an echo.
 - The bot has one voice connection only: while someone is sending, only the manager can take over.
 - Sound quality in the channel is also limited by the bitrate of the Discord voice channel.
-- The interface and most of the sub-documents are in German.
+- The interface is in German.
 
 ## Legal
 

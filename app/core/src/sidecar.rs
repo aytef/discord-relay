@@ -1,4 +1,4 @@
-//! Der mitgelieferte Bot als Beiprogramm (Schnittstelle: docs/LOKALER-BOT.md). Die App hält seine Standardeingabe offen:
+//! Der mitgelieferte Bot als Beiprogramm (Schnittstelle: README, Abschnitt „The bot“). Die App hält seine Standardeingabe offen:
 //! schließt sie, oder stirbt die App, beendet sich der Bot. Er meldet sich mit Zeilen „@relay {JSON}“.
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Read};

@@ -1,4 +1,4 @@
-// Package relay ist der WebSocket zur Companion-App. Protokoll: siehe PROTOCOL.md.
+// Package relay ist der WebSocket zur Companion-App. Protokoll: siehe README, Abschnitt „Protocol“.
 package relay
 
 import (

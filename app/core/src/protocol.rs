@@ -1,4 +1,4 @@
-//! Nachrichten und Regeln aus PROTOCOL.md.
+//! Nachrichten und Regeln aus dem Abschnitt „Protocol“ der README.
 use serde::{Deserialize, Serialize};
 
 pub const VERSION: u32 = 1;
