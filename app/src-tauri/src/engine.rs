@@ -5,6 +5,7 @@ use crate::mixer::{MuteThread, Wish};
 use crate::secret;
 use crate::settings::{Mode, Selection, Settings, SettingsFile};
 use crate::shared::Shared;
+use relay_core::board::Board;
 use relay_core::client::{run, Channels, Command, Credential, Event, AUDIO_QUEUE};
 use relay_core::protocol::{check_url, Status};
 use relay_core::sidecar::{check_owner_id, check_token, is_invite, LocalEvent, Sidecar};
@@ -109,6 +110,7 @@ impl Engine {
             boost: Arc::new(AtomicU32::new(0)),
             level: Arc::new(AtomicU32::new(0)),
             note: Arc::new(Mutex::new(String::new())),
+            board: Board::default(),
         };
         let link = Arc::new(Mutex::new(Link {
             state: "offline",
@@ -183,6 +185,11 @@ impl Engine {
             local: self.local.clone(),
             local_available: self.local_available,
         }
+    }
+
+    /// Für das Soundboard: was spielt, und läuft die Übertragung.
+    pub fn board_link(&self) -> (Board, Switch) {
+        (self.capture.board.clone(), self.capture.switch.clone())
     }
 
     pub fn tray_state(&self) -> TrayState {

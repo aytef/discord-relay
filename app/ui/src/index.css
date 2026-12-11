@@ -176,3 +176,12 @@ input { -webkit-user-select: text; user-select: text; }
   background-image: linear-gradient(color-mix(in oklab, var(--primary) 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklab, var(--primary) 14%, transparent) 1px, transparent 1px);
   background-size: 21px 21px; background-position: center;
   mask-image: radial-gradient(ellipse at center, #000 15%, transparent 75%); }
+/* Soundboard-Fenster: ohne Rahmen und durchsichtig. Die Deckkraft stellt der Benutzer ein (--board-alpha); Knöpfe und Schrift bleiben lesbar,
+   nur die Fläche dahinter wird durchsichtig. */
+html.board, html.board body, html.board #root { background: transparent; }
+.board-root { background-color: color-mix(in oklab, var(--background) calc(var(--board-alpha, 0.85) * 100%), transparent); }
+.board-bar { background-color: color-mix(in oklab, var(--background) calc(var(--board-alpha, 0.85) * 100%), transparent); }
+/* Schrift und Symbole bekommen einen weichen Hof in der Hintergrundfarbe, damit sie auch über unruhigem Grund lesbar bleiben */
+.board-root { text-shadow: 0 0 4px color-mix(in oklab, var(--background) 80%, transparent), 0 0 1px color-mix(in oklab, var(--background) 80%, transparent); }
+.board-root svg { filter: drop-shadow(0 0 2px color-mix(in oklab, var(--background) 80%, transparent)); }
+.board-root .bg-card { background-color: color-mix(in oklab, var(--card) max(calc(var(--board-alpha, 0.85) * 100%), 55%), transparent); }

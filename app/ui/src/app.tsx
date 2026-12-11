@@ -42,7 +42,7 @@ export function App() {
   });
   return (
     <div className="flex h-full flex-col">
-      <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)}
+      <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} onBoard={() => void call("board_open")}
         orb={paired ? { on: view === "orb" && !settingsOpen, toggle: () => { setView(settingsOpen || view !== "orb" ? "orb" : "player"); setSettingsOpen(false); } } : undefined} />
       <div className="content min-h-0 flex-1 overflow-y-auto">
         {settingsOpen ? (

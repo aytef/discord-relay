@@ -298,7 +298,9 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
         }
         let volume = f32::from_bits(shared.volume.load(Ordering::Relaxed));
         for mut frame in frames {
-            let peak = apply_gain(&mut frame, volume);
+            apply_gain(&mut frame, volume);
+            // Soundboard nach Lautstärke: die Klänge werden weder verstärkt noch leiser
+            let peak = shared.board.mix_into(&mut frame);
             shared
                 .level
                 .store((peak * 1000.0) as u32, Ordering::Relaxed);
@@ -313,5 +315,6 @@ pub fn run(shared: Shared, this: Run, audio: Sender<Vec<u8>>) {
             }
         }
     }
+    shared.board.clear();
     shared.level.store(0, Ordering::Relaxed);
 }

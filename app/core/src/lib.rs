@@ -2,6 +2,7 @@
 //! Hier steckt alles, was sich ohne Windows testen lässt.
 pub mod apps;
 pub mod audio;
+pub mod board;
 pub mod client;
 pub mod i18n;
 pub mod mute;
@@ -9,5 +10,6 @@ pub mod procs;
 pub mod protocol;
 pub mod resample;
 pub mod sidecar;
+pub mod soundboard;
 pub mod status_icon;
 pub mod switch;

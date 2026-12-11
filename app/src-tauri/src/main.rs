@@ -29,17 +29,23 @@ mod settings;
 #[cfg(any(windows, target_os = "macos"))]
 mod shared;
 #[cfg(any(windows, target_os = "macos"))]
+mod soundboard;
+#[cfg(any(windows, target_os = "macos"))]
 mod tray;
 
 #[cfg(any(windows, target_os = "macos"))]
 mod ui {
     use crate::engine::{Engine, Snapshot};
     use crate::settings::{Mode, Selection, SettingsFile};
+    use relay_core::soundboard::{BoardState, PrefsPatch, Store as Soundboard};
     use relay_core::apps::App;
-    use std::sync::Mutex;
+    use serde::Serialize;
+    use std::path::Path;
+    use std::sync::{Arc, Mutex};
     use tauri::{Manager, State};
 
     type Shared<'a> = State<'a, Mutex<Engine>>;
+    type Board<'a> = State<'a, Arc<Soundboard>>;
 
     #[tauri::command]
     fn get_state(engine: Shared) -> Snapshot {
@@ -125,6 +131,78 @@ mod ui {
         engine.lock().unwrap().set_mute_local(on)
     }
 
+    // ----- Soundboard -----
+    #[tauri::command]
+    fn board_state(board: Board) -> BoardState {
+        board.state()
+    }
+    /// Der Klang wird dekodiert, also nicht auf dem Hauptthread.
+    #[tauri::command]
+    async fn board_play(board: Board<'_>, id: String) -> Result<(), String> {
+        let board = board.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || board.play(&id))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[tauri::command]
+    fn board_stop_all(board: Board) {
+        board.stop_all()
+    }
+    #[derive(Serialize)]
+    struct Added {
+        added: usize,
+        errors: Vec<String>,
+    }
+    /// Dateien aufnehmen; was nicht geht, steht mit dem Dateinamen in `errors`.
+    #[tauri::command]
+    async fn board_add(board: Board<'_>, paths: Vec<String>) -> Result<Added, String> {
+        let board = board.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut result = Added { added: 0, errors: Vec::new() };
+            for path in paths {
+                match board.add(Path::new(&path)) {
+                    Ok(_) => result.added += 1,
+                    Err(e) => {
+                        let name = Path::new(&path).file_name().and_then(|n| n.to_str()).unwrap_or("?").to_string();
+                        result.errors.push(format!("{name}: {e}"))
+                    }
+                }
+            }
+            result
+        })
+        .await
+        .map_err(|e| e.to_string())
+    }
+    #[tauri::command]
+    fn board_update(app: tauri::AppHandle, board: Board, id: String, name: String, shortcut: String, volume: f32) -> Result<(), String> {
+        let result = board.update(&id, &name, &shortcut, volume);
+        crate::soundboard::apply_shortcuts(&board, &app);
+        result
+    }
+    #[tauri::command]
+    fn board_remove(app: tauri::AppHandle, board: Board, id: String) -> Result<(), String> {
+        let result = board.remove(&id);
+        crate::soundboard::apply_shortcuts(&board, &app);
+        result
+    }
+    #[tauri::command]
+    fn board_shift(board: Board, id: String, delta: i32) -> Result<(), String> {
+        board.shift(&id, delta)
+    }
+    #[tauri::command]
+    fn board_prefs(app: tauri::AppHandle, board: Board, patch: PrefsPatch) -> Result<(), String> {
+        let result = board.set_prefs(patch);
+        if let Ok(prefs) = &result {
+            crate::soundboard::apply_window(&app, prefs);
+        }
+        crate::soundboard::apply_shortcuts(&board, &app);
+        result.map(|_| ())
+    }
+    #[tauri::command]
+    fn board_open(app: tauri::AppHandle, board: Board) -> Result<(), String> {
+        crate::soundboard::open(&app, &board)
+    }
+
     #[tauri::command]
     fn window_minimize(window: tauri::WebviewWindow) {
         let _ = window.minimize();
@@ -132,6 +210,11 @@ mod ui {
     /// „Schließen“ heißt: in den Infobereich. Beendet wird über das Menü dort.
     #[tauri::command]
     fn window_close(window: tauri::WebviewWindow) {
+        if window.label() == crate::soundboard::LABEL {
+            if let Some(board) = window.app_handle().try_state::<Arc<Soundboard>>() {
+                board.flush(); // Lage und Größe festhalten
+            }
+        }
         let _ = window.hide();
     }
 
@@ -142,7 +225,24 @@ mod ui {
             .plugin(tauri_plugin_single_instance::init(|app, _, _| {
                 crate::tray::show_window(app)
             }))
+            .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+            .plugin(tauri_plugin_dialog::init())
             .on_window_event(|window, event| {
+                // Lage und Größe des Soundboard-Fensters merken (geschrieben wird beim Schließen und Beenden)
+                if window.label() == crate::soundboard::LABEL {
+                    if let Some(board) = window.app_handle().try_state::<Arc<Soundboard>>() {
+                        match event {
+                            tauri::WindowEvent::Moved(p) => board.remember_position(p.x, p.y),
+                            tauri::WindowEvent::Resized(s) => {
+                                let scale = window.scale_factor().unwrap_or(1.0);
+                                let logical = s.to_logical::<f64>(scale);
+                                board.remember_size(logical.width, logical.height)
+                            }
+                            tauri::WindowEvent::CloseRequested { .. } => board.flush(),
+                            _ => {}
+                        }
+                    }
+                }
                 // auch Alt+F4, die Taskleiste und der rote Knopf unter macOS schließen nur in den Infobereich
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
@@ -154,7 +254,11 @@ mod ui {
                 let mut engine = Engine::new(file);
                 // eingerichtet: gleich verbinden bzw. den eigenen Bot starten (gesendet wird erst nach „Start“)
                 engine.launch();
+                let (mixer, switch) = engine.board_link();
                 app.manage(Mutex::new(engine));
+                let board = Soundboard::load(&app.path().app_config_dir()?, mixer, switch, crate::soundboard::shortcut_id());
+                crate::soundboard::apply_shortcuts(&board, app.handle());
+                app.manage(board);
                 crate::tray::install(app)?;
                 Ok(())
             })
@@ -177,6 +281,15 @@ mod ui {
                 set_selection,
                 set_audio,
                 set_mute_local,
+                board_state,
+                board_play,
+                board_stop_all,
+                board_add,
+                board_update,
+                board_remove,
+                board_shift,
+                board_prefs,
+                board_open,
                 window_minimize,
                 window_close
             ])
@@ -190,6 +303,9 @@ mod ui {
                 }
                 // wichtig: Lautstärken zurückgeben, bevor das Programm endet
                 if let tauri::RunEvent::Exit = event {
+                    if let Some(board) = app.try_state::<Arc<Soundboard>>() {
+                        board.flush();
+                    }
                     if let Some(engine) = app.try_state::<Mutex<Engine>>() {
                         engine.lock().unwrap().shutdown();
                     }

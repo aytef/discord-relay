@@ -2,7 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 declare global {
-  interface Window { __TAURI__: { core: { invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T> } } }
+  interface Window {
+    __TAURI__: {
+      core: { invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T> };
+      /** events and the file dialog: only the soundboard uses them */
+      event?: { listen: <T>(name: string, handler: (event: { payload: T }) => void) => Promise<() => void> };
+      dialog?: { open: (options: Record<string, unknown>) => Promise<string | string[] | null> };
+    };
+  }
 }
 export const invoke = <T = void>(command: string, args?: Record<string, unknown>) => window.__TAURI__.core.invoke<T>(command, args);
 

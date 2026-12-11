@@ -22,6 +22,7 @@ pub fn show_window(app: &AppHandle) {
 pub fn install(app: &App) -> tauri::Result<()> {
     let item = |id: &str, text: String| MenuItem::with_id(app, id, text, true, None::<&str>);
     let show = item("show", t("tray.show"))?;
+    let board = item("board", t("tray.board"))?;
     let toggle = item("toggle", t("tray.start"))?;
     let leave = item("leave", t("tray.leave"))?;
     let quit = item("quit", t("tray.quit"))?;
@@ -29,7 +30,7 @@ pub fn install(app: &App) -> tauri::Result<()> {
         PredefinedMenuItem::separator(app)?,
         PredefinedMenuItem::separator(app)?,
     );
-    let menu = Menu::with_items(app, &[&show, &above, &toggle, &leave, &below, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &board, &above, &toggle, &leave, &below, &quit])?;
 
     let tray = TrayIconBuilder::with_id(ID)
         .menu(&menu)
@@ -47,6 +48,10 @@ pub fn install(app: &App) -> tauri::Result<()> {
                     }
                 }
                 "leave" => engine.lock().unwrap().leave(),
+                "board" => {
+                    let sb = app.state::<std::sync::Arc<relay_core::soundboard::Store>>();
+                    let _ = crate::soundboard::open(app, &sb);
+                }
                 "quit" => app.exit(0),
                 _ => {}
             }
@@ -65,7 +70,7 @@ pub fn install(app: &App) -> tauri::Result<()> {
         });
     tray.icon(status_icon(Health::Offline)).build(app)?;
 
-    keep_current(app.handle().clone(), show, toggle, leave, quit);
+    keep_current(app.handle().clone(), show, board, toggle, leave, quit);
     Ok(())
 }
 
@@ -76,7 +81,7 @@ fn status_icon(health: Health) -> Image<'static> {
 }
 
 /// Hält Symbol, Menü und Hinweistext aktuell, auch bei verstecktem Fenster.
-fn keep_current(app: AppHandle, show: MenuItem<Wry>, toggle: MenuItem<Wry>, leave: MenuItem<Wry>, quit: MenuItem<Wry>) {
+fn keep_current(app: AppHandle, show: MenuItem<Wry>, board: MenuItem<Wry>, toggle: MenuItem<Wry>, leave: MenuItem<Wry>, quit: MenuItem<Wry>) {
     std::thread::spawn(move || {
         let mut shown = None;
         let mut shown_language = "";
@@ -98,6 +103,7 @@ fn keep_current(app: AppHandle, show: MenuItem<Wry>, toggle: MenuItem<Wry>, leav
             shown = Some(state);
             shown_language = language;
             let _ = show.set_text(t("tray.show"));
+            let _ = board.set_text(t("tray.board"));
             let _ = leave.set_text(t("tray.leave"));
             let _ = quit.set_text(t("tray.quit"));
             let _ = toggle.set_text(if state.streaming { t("tray.stop") } else { t("tray.start") });

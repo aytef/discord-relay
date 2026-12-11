@@ -1,0 +1,34 @@
+import { SlidersHorizontal } from "lucide-react";
+import { ShortcutField } from "@/components/board/shortcut-field";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
+import { t } from "@/i18n";
+import type { Prefs, PrefsPatch } from "@/lib/board";
+import { cn } from "@/lib/utils";
+
+/** Durchsichtigkeit, Gesamtlautstärke und das Tastenkürzel „alle stoppen“. */
+export function BoardSettings({ prefs, error, onChange, className }: { prefs: Prefs; error?: string; onChange: (patch: PrefsPatch) => void; className?: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger aria-label={t("board.settings")} title={t("board.settings")}
+        className={cn("flex w-7 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", className)}>
+        <SlidersHorizontal className="size-3.5" />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(16rem,calc(100vw-1rem))] gap-3 rounded-sm p-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between font-mono text-xs"><span className="text-primary">[{t("board.opacity")}]</span><span className="text-muted-foreground">{Math.round(prefs.opacity * 100)} %</span></div>
+          <Slider label={t("board.opacity")} min={0} max={1} step={0.05} value={prefs.opacity} onValueChange={(v) => onChange({ opacity: v as number })} />
+          <p className="text-[11px] text-muted-foreground">{t("board.opacityHint")}</p>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between font-mono text-xs"><span className="text-primary">[{t("board.masterVolume")}]</span><span className="text-muted-foreground">{Math.round(prefs.volume * 100)} %</span></div>
+          <Slider label={t("board.masterVolume")} min={0} max={2} step={0.05} value={prefs.volume} onValueChange={(v) => onChange({ volume: v as number })} />
+        </div>
+        <div className="space-y-1">
+          <span className="font-mono text-xs text-primary">[{t("board.stopShortcut")}]</span>
+          <ShortcutField label={t("board.stopShortcut")} value={prefs.stopShortcut} error={error} onChange={(shortcut) => onChange({ stopShortcut: shortcut })} />
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/app";
+import { BoardView } from "@/components/board/board-view";
 import { applyAccent } from "@/lib/theme";
 import "./index.css";
 
@@ -13,4 +14,11 @@ if (import.meta.env.PROD) {
 }
 
 applyAccent(); // vor dem ersten Zeichnen, damit nichts umspringt
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+// dieselbe Seite, zwei Fenster: das Soundboard öffnet sie mit ?view=soundboard
+const board = new URLSearchParams(location.search).get("view") === "soundboard";
+if (board) {
+  document.documentElement.classList.add("board");
+  // Design, Akzent und Sprache stellt man im Hauptfenster ein; das andere Fenster liest sie beim Wechsel neu
+  window.addEventListener("storage", (e) => { if (e.key?.startsWith("relay.")) location.reload(); });
+}
+createRoot(document.getElementById("root")!).render(<StrictMode>{board ? <BoardView /> : <App />}</StrictMode>);

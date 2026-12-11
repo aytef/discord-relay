@@ -1,5 +1,6 @@
 //! Was sich die Aufnahme (je Betriebssystem eine eigene) und die Steuerung teilen.
 use crate::settings::Selection;
+use relay_core::board::Board;
 use relay_core::switch::Switch;
 #[cfg(target_os = "macos")]
 use std::sync::atomic::AtomicBool;
@@ -23,4 +24,6 @@ pub struct Shared {
     pub level: Arc<AtomicU32>,
     /// Was die Aufnahme gerade tut, für die Anzeige
     pub note: Arc<Mutex<String>>,
+    /// Soundboard: spielende Klänge, die die Aufnahme in den Strom mischt
+    pub board: Board,
 }

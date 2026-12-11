@@ -9,7 +9,7 @@ Windows: program → companion app (capture, Opus) ──wss──▶ reverse pr
 | Folder | Contents |
 |---|---|
 | `bot/` | Discord bot and WebSocket relay in **Go**. Passes the Opus packets through without re-encoding (no FFmpeg). See [The bot](#the-bot) |
-| `app/core/` | Platform-independent core of the app (timing, Opus, connection, program selection), testable on Linux |
+| `app/core/` | Platform-independent core of the app (timing, Opus, connection, program selection, soundboard decoding, mixing and storage), testable on Linux |
 | `app/src-tauri/`, `app/ui/` | Desktop app (Tauri): capture through WASAPI process loopback on Windows and Core Audio on macOS, plus the user interface |
 | `docs/` | Release notes |
 
@@ -189,6 +189,16 @@ There is no Linux companion app: capturing a single program's audio needs WASAPI
    The slider icon in the title bar opens the settings: **"appearance"** (view, theme, language, accent colour) and **"connection"** (server, unpair).
    The dot on the icon shows the state: **green** connected and in a voice channel, **yellow** connected without a voice channel, **red** no connection.
 5. Join a voice channel → **start**. The bot joins you. After **stop** it stays for 5 minutes.
+
+### Soundboard
+
+Buttons with your own sounds, played into the voice channel through the bot. Open it with the grid icon in the title bar or **Soundboard** in the tray menu; it is a separate window.
+
+- **Add sounds** with the **+** button or by dropping files on the window (mp3, wav, ogg, flac, m4a; at most 40 MB and 2 minutes each, 60 sounds). The app copies them into its own folder (`sounds/` next to `settings.json`), so the originals can go.
+- **Play** by clicking a button or by its **global shortcut**, which also works while another program has the focus (a game, for example) and while the window is closed. The pencil on a button (or a right click) edits its name, shortcut and volume and moves it or removes it. A shortcut needs Ctrl, Alt or Shift, except F1–F24 and the number pad: a bare letter would block typing everywhere. If another program already uses a shortcut, a warning sign shows on the button. A second shortcut, set in the settings of the window, stops all sounds.
+- **Sounds play only while the transmission runs** ("Start", also the ▶ button in the soundboard). They are mixed into the same stream as the program's audio, **after** the volume slider and "muted here", so they are neither amplified nor lowered by those. Pressing a sound that is already playing starts it again.
+- **The window** can be resized, **kept on top** of other windows (pin) and **locked** (no more moving or resizing by accident). The slider icon sets the **transparency** of the background (at 0 only the buttons stay visible), the overall volume of the sounds and the stop shortcut. Size, position and all of this are remembered. If a saved position is no longer on a screen, the window opens in the middle.
+- On macOS the transparent window needs Tauri's `macos-private-api` (switched on in the project); this rules out the Mac App Store, which this app does not use.
 
 Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
 
