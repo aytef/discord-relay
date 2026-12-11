@@ -6,6 +6,13 @@ Plays the audio of your Windows or macOS computer in a Discord voice channel thr
 Windows: program → companion app (capture, Opus) ──wss──▶ reverse proxy ──ws──▶ bot (VPS, Go) ──▶ Discord voice channel
 ```
 
+**What it does**
+
+- **Plays any audio of your computer** in a Discord voice channel: one program, everything except Discord, or everything.
+- **Runs with your own bot**, either on a server (Docker, behind a reverse proxy) or as a **local bot** that the app starts itself, without any server.
+- **Soundboard:** buttons with your own sounds, global shortcuts, folders (groups) with drag and drop, a see-through window you can pin and lock, and control from a phone through a QR code. See [Soundboard](#soundboard).
+- English and German, light and dark, your own accent colour; several people can use one bot.
+
 | Folder | Contents |
 |---|---|
 | `bot/` | Discord bot and WebSocket relay in **Go**. Passes the Opus packets through without re-encoding (no FFmpeg). See [The bot](#the-bot) |
@@ -188,7 +195,7 @@ There is no Linux companion app: capturing a single program's audio needs WASAPI
    A click on the connection status at the bottom left shows buffer, dropouts and dropped packets.
    **Two views:** the orbit icon in the title bar (or Settings → "appearance" → "view") switches between **player** and **orb**. In the
    orb view the orb is the start/stop button; its ring and motion follow the measured level, next to it are level, buffer, losses and bitrate.
-   The slider icon in the title bar opens the settings: **"appearance"** (view, theme, language, accent colour) and **"connection"** (server, unpair).
+   The grid icon opens the [soundboard](#soundboard). The slider icon opens the settings: **"appearance"** (view, theme, **language** as a drop-down, accent colour), **"connection"** (server or local bot; for the local bot also its **name**, see [Local bot](#local-bot-in-the-app-without-a-server)) and **"info"**. Hovering over an icon shows what it does. The window grows to fit the settings and returns to its size afterwards.
    The dot on the icon shows the state: **green** connected and in a voice channel, **yellow** connected without a voice channel, **red** no connection.
 5. Join a voice channel → **start**. The bot joins you. After **stop** it stays for 5 minutes.
 
@@ -196,14 +203,28 @@ There is no Linux companion app: capturing a single program's audio needs WASAPI
 
 Buttons with your own sounds, played into the voice channel through the bot. Open it with the grid icon in the title bar or **Soundboard** in the tray menu; it is a separate window.
 
+#### Sounds and playing
+
 - **Add sounds** with the **+** button or by dropping files on the window (mp3, wav, ogg, flac, m4a; at most 40 MB and 2 minutes each, 60 sounds). The app copies them into its own folder (`sounds/` next to `settings.json`), so the originals can go.
-- **Groups** work like folders: **New group** (folder icon in the title bar), click a group's name to fold or unfold it, pencil to rename, bin to remove (its sounds stay). **Drag** buttons to reorder them, onto a group's name or into its area to move them in, and drag a group's name to move the whole group; Esc cancels a drag. Dragging uses the pointer, not the browser's drag and drop, so it does not clash with dropping files from Explorer. Sounds also have a group choice in their editor.
-- **Play** by clicking a button or by its **global shortcut**, which also works while another program has the focus (a game, for example) and while the window is closed. The pencil on a button (or a right click) edits its name, shortcut and volume and moves it or removes it. A shortcut needs Ctrl, Alt or Shift, except F1–F24 and the number pad: a bare letter would block typing everywhere. If another program already uses a shortcut, a warning sign shows on the button. A second shortcut, set in the settings of the window, stops all sounds.
+- **Play** by clicking a button or by its **global shortcut**, which also works while another program has the focus (a game, for example) and while the window is closed. The pencil on a button (or a right click) edits its name, shortcut and volume and moves or removes it. A shortcut needs Ctrl, Alt or Shift, except F1–F24 and the number pad: a bare letter would block typing everywhere. If another program already uses a shortcut, a warning sign shows on the button. A second shortcut, set in the settings of the window, stops all sounds.
 - **Sounds play only while the transmission runs** ("Start", also the ▶ button in the soundboard). They are mixed into the same stream as the program's audio, **after** the volume slider and "muted here", so they are neither amplified nor lowered by those. Pressing a sound that is already playing starts it again.
-- **From a phone:** the slider icon → **Control from a phone** starts a small web server in the local network and shows a **QR code**; scanning it opens a page with the same buttons and groups, where a tap plays a sound and "Stop all" stops them. The phone can do nothing else (no adding, no shortcuts, no settings). The key is a random code that sits in the part of the address after `#`, so it never reaches a server or a log; **New code** locks every phone out at once. The server speaks plain HTTP on port 8787 (changeable) and only runs while the switch is on, so use it in a network you trust. For HTTPS put your own reverse proxy or VPN in front and enter its address as **public address**: the QR code then points to it. Windows asks once to allow the app through the firewall. In the same way the page needs the transmission to be running ("Start" on the PC).
-- While the **settings** (main window) or the **phone remote** panel (soundboard) are open, the window grows or shrinks to the height of their content (at most 90 % of the screen height) and goes back to its size when you leave them. The player and orb views keep their fixed size, and the soundboard's remembered size is not changed by this.
-- **The window** can be resized, **kept on top** of other windows (pin) and **locked** (no more moving or resizing by accident). The slider icon sets the **transparency** of the background (at 0 only the buttons stay visible), the overall volume of the sounds and the stop shortcut. Size, position and all of this are remembered. If a saved position is no longer on a screen, the window opens in the middle.
-- On macOS the transparent window needs Tauri's `macos-private-api` (switched on in the project); this rules out the Mac App Store, which this app does not use.
+
+#### Groups
+
+Groups work like folders. **New group** (folder icon in the title bar); click a group's name to fold or unfold it, the pencil renames it, the bin removes it (its sounds stay). **Drag** buttons to reorder them, onto a group's name or into its area to move them in, and drag a group's name to move the whole group; Esc cancels a drag. Dragging uses the pointer, not the browser's drag and drop, so it does not clash with dropping files from Explorer. Sounds also have a group choice in their editor, and arrow buttons for the order, for use without a mouse.
+
+#### The window
+
+It can be resized, **kept on top** of other windows (pin) and **locked** (no more moving or resizing by accident). The slider icon sets the **transparency** of the background (at 0 only the buttons stay visible), the overall volume of the sounds and the stop shortcut. Size, position and all of this are remembered. If a saved position is no longer on a screen, the window opens in the middle. On macOS the transparent window needs Tauri's `macos-private-api` (switched on in the project); this rules out the Mac App Store, which this app does not use.
+
+#### Control from a phone
+
+The slider icon → **Control from a phone** starts a small web server in the local network and shows a **QR code**. Scanning it opens a page with the same buttons and groups, where a tap plays a sound and "Stop all" stops them. The phone can do nothing else: no adding, no shortcuts, no settings.
+
+- **Access:** a random code that sits in the part of the address after `#`, so it never reaches a server or a log; the page sends it with every request. **New code** locks every phone out at once. Too many wrong attempts block the server for a minute.
+- **Network:** the server speaks plain HTTP on port 8787 (changeable under "advanced") and only runs while the switch is on, so use it in a network you trust. For HTTPS put your own reverse proxy or VPN in front and enter its address as **public address**: the QR code then points to it. Windows asks once to allow the app through the firewall. If the PC has several network cards, the address in the QR code may be the wrong one: enter the right one as public address.
+- Like the sounds on the PC, the page needs the transmission to be running ("Start" on the PC) and says so.
+- The server lives in the app core (`app/core/src/remote.rs`, with the page in `remote_page.html`).
 
 Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
 
@@ -233,7 +254,7 @@ Layout of `bot/`:
 | Folder | Contents |
 |---|---|
 | `cmd/relay-bot/` | Entry point and wiring; `relay-bot health` is used by Docker |
-| `internal/config/`, `internal/local/` | Settings; operation as a sidecar of the app |
+| `internal/config/`, `internal/local/` | Settings; operation as a sidecar of the app (messages to the app, commands from the app) |
 | `internal/store/` | Pairing, allowed users, settings (`pairing.json`, `allowed.json`, `settings.json`) |
 | `internal/relay/` | WebSocket to the app, see [Protocol](#protocol) |
 | `internal/voice/` | Voice connection, who owns the bot, jitter buffer, test tone; only `disgo.go` knows the library |
@@ -320,7 +341,13 @@ before you share content that is not yours.
 
     cd bot && go vet ./... && go test -race ./...
     cd app && cargo test                      # core (also runs on Linux; needs CMake)
+    cd app/ui && bun run build                # types, language files, the drag and drop rules (scripts/drop.test.ts), then the build
     cargo clippy --all-targets --target x86_64-pc-windows-gnu -p relay-companion -p relay-core -- -D warnings   # check the Windows part from Linux
+
+The core tests include the soundboard (decoding, mixing, storage of sounds, groups and shortcuts) and the phone server over real sockets. Without Rust on your machine,
+run the Rust commands in a throw-away container with CMake and the mingw target. A newer Clippy than the one the code was written with may flag
+`chunks_exact` in `resample.rs` and `status_icon.rs` (`clippy::chunks_exact_to_as_chunks`); that does not affect the app.
+The interface can be tried in a normal browser against a simulated Tauri bridge (`window.__TAURI__` with `core.invoke`, `event.listen` and `dialog.open`); open `/?view=soundboard` for the soundboard.
 
 `app/core/examples/probe.rs` behaves like the app (with a test tone) and checks a running bot:
 `RELAY_URL=ws://127.0.0.1:8790/relay RELAY_CODE=<from /pair> cargo run -p relay-core --example probe`
@@ -329,8 +356,14 @@ before you share content that is not yours.
 
 Verified on Linux: bot and relay (tests), Opus and timing, app core against the real relay and the audio player including a restart of the bot,
 Windows code with compiler and linter (target `x86_64-pc-windows-gnu`), interface (built, with the app's CSP) against a simulated Tauri bridge.
+Soundboard: decoding of mp3, ogg, flac, m4a/aac and wav (also with other sample rates), mixing, storage, shortcut rules, groups and moving, the phone server (access, limits, playing, stopping) with real sockets and the phone page in a mobile browser;
+the soundboard window, drag and drop, tooltips, settings and the remote panel in a browser against the simulated bridge.
 Verified in Discord with the Go bot: slash commands, embeds, user management, status display, playback from the app, following across channel and server changes.
 Verified on Windows: "muted here", including volume and sound in the channel and the restore of the old volume.
+
+**Not yet verified on a real Windows or macOS run** (they depend on the system): the see-through soundboard window, resizing it at its borders, pinning it on top of a game, global shortcuts while another program has the focus,
+dropping files from Explorer, the window fitting its content, changing the bot's name at Discord, and scanning the QR code with a phone through the firewall. The macOS capture
+and soundboard code is written alongside the Windows code but was not compiled.
 
 ## Support
 
