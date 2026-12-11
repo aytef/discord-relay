@@ -198,8 +198,10 @@ mod ui {
         crate::soundboard::apply_shortcuts(&board, &app);
         result.map(|_| ())
     }
+    /// Muss `async` sein: ein Fenster anlegen darf unter Windows nicht im Hauptthread geschehen, in dem synchrone Befehle laufen
+    /// (der Hauptthread wartete auf sich selbst, die ganze App fror ein).
     #[tauri::command]
-    fn board_open(app: tauri::AppHandle, board: Board) -> Result<(), String> {
+    async fn board_open(app: tauri::AppHandle, board: Board<'_>) -> Result<(), String> {
         crate::soundboard::open(&app, &board)
     }
 

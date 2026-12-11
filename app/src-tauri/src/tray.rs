@@ -48,9 +48,13 @@ pub fn install(app: &App) -> tauri::Result<()> {
                     }
                 }
                 "leave" => engine.lock().unwrap().leave(),
+                // Menü-Ereignisse kommen im Hauptthread an; ein Fenster darf dort nicht angelegt werden (Windows friert sonst ein)
                 "board" => {
-                    let sb = app.state::<std::sync::Arc<relay_core::soundboard::Store>>();
-                    let _ = crate::soundboard::open(app, &sb);
+                    let app = app.clone();
+                    std::thread::spawn(move || {
+                        let sb = app.state::<std::sync::Arc<relay_core::soundboard::Store>>();
+                        let _ = crate::soundboard::open(&app, &sb);
+                    });
                 }
                 "quit" => app.exit(0),
                 _ => {}

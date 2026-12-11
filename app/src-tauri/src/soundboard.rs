@@ -15,8 +15,18 @@ pub fn shortcut_id() -> relay_core::soundboard::ShortcutId {
     Arc::new(|text| Shortcut::from_str(text).ok().map(|s| u64::from(s.id())))
 }
 
-/// Belegt alle Tastenkürzel neu (nach jeder Änderung). Was sich nicht belegen lässt, steht danach in den Fehlern des Speichers.
+/// Belegt alle Tastenkürzel neu (nach jeder Änderung), in einem eigenen Thread: das Betriebssystem fragt dabei den Hauptthread,
+/// und der darf nicht selbst darauf warten (Start und Befehle laufen dort). Was sich nicht belegen lässt, steht danach in den
+/// Fehlern des Speichers.
 pub fn apply_shortcuts(store: &Arc<Store>, app: &AppHandle) {
+    let (store, app) = (store.clone(), app.clone());
+    std::thread::spawn(move || register_all(&store, &app));
+}
+
+fn register_all(store: &Arc<Store>, app: &AppHandle) {
+    // zwei Neubelegungen gleichzeitig würden sich gegenseitig die Kürzel wieder abnehmen
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let global = app.global_shortcut();
     let _ = global.unregister_all();
     let mut errors = HashMap::new();
