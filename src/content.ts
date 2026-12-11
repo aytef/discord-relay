@@ -1,12 +1,21 @@
 // Alle Texte der Seite, englisch und deutsch. Neue Sprache = neuer Block mit denselben Schlüsseln.
 export const REPO = "https://git.bytefor.ge/aytef/discord-audio-relay"
+export const KOFI = "https://ko-fi.com/aytef"
 
 export type Copy = {
-  nav: { features: string; soundboard: string; start: string; status: string }
+  nav: { features: string; soundboard: string; start: string; status: string; support: string }
   hero: { eyebrow: string; title: string; text: string; download: string; source: string; note: string }
   features: { title: string; items: { title: string; text: string }[] }
   board: { title: string; text: string; items: { title: string; text: string }[]; alt: string }
-  start: { title: string; text: string; steps: { title: string; text: string }[]; bot: string; botTitle: string; botNote: string }
+  start: {
+    title: string
+    text: string
+    common: { title: string; text: string }
+    ways: { title: string; badge: string; text: string; pros: string[]; steps: string[]; code?: { title: string; body: string }; note?: string }[]
+    pairTitle: string
+    pairText: string
+  }
+  support: { title: string; text: string; button: string; note: string }
   status: { title: string; items: string[] }
   footer: { description: string; links: { label: string; href: string }[]; license: string }
   appAlt: string
@@ -14,7 +23,7 @@ export type Copy = {
 
 export const COPY: Record<"en" | "de", Copy> = {
   en: {
-    nav: { features: "Features", soundboard: "Soundboard", start: "Get started", status: "Status" },
+    nav: { features: "Features", soundboard: "Soundboard", start: "Get started", status: "Status", support: "Support" },
     hero: {
       eyebrow: "Windows · macOS · your own bot",
       title: "Your computer's sound, in your Discord voice channel.",
@@ -47,16 +56,46 @@ export const COPY: Record<"en" | "de", Copy> = {
       ],
     },
     start: {
-      title: "Get started",
-      text: "Three steps. The full guide is in the README.",
-      steps: [
-        { title: "Create the bot", text: "In the Discord developer portal: a new application, a bot, a token. No privileged intents needed." },
-        { title: "Run it", text: "On a server with Docker, or choose \"local bot\" in the app and skip the server." },
-        { title: "Pair and play", text: "Send /pair to the bot in a direct message, enter the code in the app, pick a source, press start." },
+      title: "Two ways to run the bot",
+      text: "The app talks to a Discord bot that you own. It can run inside the app on your PC, or on a server. Pick one; you can switch later.",
+      common: { title: "First, in both cases", text: "Create a bot in the Discord developer portal (New Application → Bot → Reset Token). No privileged intents are needed, and \"Public Bot\" can stay off. Copy the token and your own user ID (developer mode → right-click yourself → Copy User ID)." },
+      ways: [
+        {
+          title: "Local bot",
+          badge: "easiest",
+          text: "The app starts the bundled bot itself. No server, no reverse proxy, nothing to host.",
+          pros: ["Nothing to install besides the app", "Token stays in your system's credential store", "No pairing: the app and the bot are one"],
+          steps: [
+            "In the app's setup choose the tab \"local bot\".",
+            "Enter the token and your user ID.",
+            "Settings → connection → invite: add the bot to your server.",
+            "Join a voice channel and press start.",
+          ],
+          note: "The bot runs only while the app runs. You can rename it from the app's settings.",
+        },
+        {
+          title: "Self-hosted bot",
+          badge: "always on",
+          text: "The Go bot runs on a server (Docker, behind a reverse proxy) and the app connects to it. Several people can share one bot.",
+          pros: ["Runs when your PC is off or the app is closed", "Several users, each with their own paired device", "Without re-encoding: tiny CPU use on the server"],
+          steps: [
+            "Put the token and your user ID into .env and start the bot with Docker.",
+            "Put a reverse proxy with TLS in front (see the README).",
+            "Send /pair to the bot in a direct message.",
+            "Enter the address and the code in the app and press start.",
+          ],
+          code: { title: "On the server", body: "cp .env.example .env && chmod 600 .env   # fill in\ndocker compose up -d --build\ncurl http://127.0.0.1:8790/health          # ok" },
+          note: "In a voice channel run /test: two tones mean the connection and encryption work.",
+        },
       ],
-      botTitle: "Bot on a server",
-      bot: "cp .env.example .env && chmod 600 .env   # fill in\ndocker compose up -d --build\ncurl http://127.0.0.1:8790/health          # ok",
-      botNote: "Then join a voice channel and run /test: two tones mean the connection works.",
+      pairTitle: "Then",
+      pairText: "Pick a source in the app (one program, everything except Discord, or everything), join a voice channel and press start. The bot joins you and follows you when you switch channels.",
+    },
+    support: {
+      title: "Support",
+      text: "discord-audio-relay is free and made in my spare time. If it is useful to you, a small donation helps me keep working on it.",
+      button: "Support on Ko-fi",
+      note: "Thank you! The app stays free either way.",
     },
     status: {
       title: "Honest status",
@@ -70,7 +109,7 @@ export const COPY: Record<"en" | "de", Copy> = {
     appAlt: "The companion app playing a program into a voice channel",
   },
   de: {
-    nav: { features: "Funktionen", soundboard: "Soundboard", start: "Loslegen", status: "Stand" },
+    nav: { features: "Funktionen", soundboard: "Soundboard", start: "Loslegen", status: "Stand", support: "Unterstützen" },
     hero: {
       eyebrow: "Windows · macOS · dein eigener Bot",
       title: "Der Ton deines Computers, in deinem Discord-Sprachkanal.",
@@ -103,16 +142,46 @@ export const COPY: Record<"en" | "de", Copy> = {
       ],
     },
     start: {
-      title: "Loslegen",
-      text: "Drei Schritte. Die ganze Anleitung steht in der README.",
-      steps: [
-        { title: "Bot anlegen", text: "Im Discord-Entwicklerportal: neue Anwendung, ein Bot, ein Token. Privilegierte Intents sind nicht nötig." },
-        { title: "Starten", text: "Auf einem Server mit Docker, oder in der App „lokaler Bot“ wählen und den Server weglassen." },
-        { title: "Koppeln und spielen", text: "Dem Bot per Direktnachricht /pair senden, den Code in der App eingeben, Quelle wählen, Start drücken." },
+      title: "Zwei Wege, den Bot zu betreiben",
+      text: "Die App spricht mit einem Discord-Bot, der dir gehört. Er kann in der App auf deinem PC laufen oder auf einem Server. Such dir einen aus; wechseln kannst du später.",
+      common: { title: "Zuerst, in beiden Fällen", text: "Im Discord-Entwicklerportal einen Bot anlegen (New Application → Bot → Reset Token). Privilegierte Intents sind nicht nötig, „Public Bot“ kann aus bleiben. Token und die eigene Benutzer-ID kopieren (Entwicklermodus → Rechtsklick auf dich → Benutzer-ID kopieren)." },
+      ways: [
+        {
+          title: "Lokaler Bot",
+          badge: "am einfachsten",
+          text: "Die App startet den mitgelieferten Bot selbst. Kein Server, kein Reverse Proxy, nichts zu hosten.",
+          pros: ["Außer der App ist nichts zu installieren", "Der Token bleibt im Schlüsselspeicher deines Systems", "Keine Kopplung: App und Bot sind eins"],
+          steps: [
+            "Bei der Einrichtung in der App den Tab „lokaler Bot“ wählen.",
+            "Token und Benutzer-ID eingeben.",
+            "Einstellungen → Verbindung → Einladen: den Bot auf deinen Server holen.",
+            "In einen Sprachkanal gehen und Start drücken.",
+          ],
+          note: "Der Bot läuft nur, solange die App läuft. Umbenennen kannst du ihn in den Einstellungen der App.",
+        },
+        {
+          title: "Selbst gehosteter Bot",
+          badge: "immer an",
+          text: "Der Go-Bot läuft auf einem Server (Docker, hinter einem Reverse Proxy), die App verbindet sich mit ihm. Mehrere Personen können einen Bot teilen.",
+          pros: ["Läuft auch, wenn dein PC aus oder die App zu ist", "Mehrere Nutzer, jede mit ihrem gekoppelten Gerät", "Ohne Neukodierung: kaum Last auf dem Server"],
+          steps: [
+            "Token und Benutzer-ID in die .env eintragen und den Bot mit Docker starten.",
+            "Einen Reverse Proxy mit TLS davorsetzen (siehe README).",
+            "Dem Bot per Direktnachricht /pair senden.",
+            "Adresse und Code in der App eingeben und Start drücken.",
+          ],
+          code: { title: "Auf dem Server", body: "cp .env.example .env && chmod 600 .env   # ausfüllen\ndocker compose up -d --build\ncurl http://127.0.0.1:8790/health          # ok" },
+          note: "In einem Sprachkanal /test ausführen: zwei Töne heißen, Verbindung und Verschlüsselung funktionieren.",
+        },
       ],
-      botTitle: "Bot auf einem Server",
-      bot: "cp .env.example .env && chmod 600 .env   # ausfüllen\ndocker compose up -d --build\ncurl http://127.0.0.1:8790/health          # ok",
-      botNote: "Danach in einen Sprachkanal gehen und /test ausführen: zwei Töne heißen, die Verbindung steht.",
+      pairTitle: "Danach",
+      pairText: "In der App eine Quelle wählen (ein Programm, alles außer Discord oder alles), in einen Sprachkanal gehen und Start drücken. Der Bot kommt zu dir und folgt dir, wenn du den Kanal wechselst.",
+    },
+    support: {
+      title: "Unterstützen",
+      text: "discord-audio-relay ist kostenlos und entsteht in meiner Freizeit. Wenn es dir nützt, hilft eine kleine Spende, daran weiterzuarbeiten.",
+      button: "Auf Ko-fi unterstützen",
+      note: "Danke! Die App bleibt in jedem Fall kostenlos.",
     },
     status: {
       title: "Ehrlicher Stand",

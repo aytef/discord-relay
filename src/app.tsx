@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon, GitBranchIcon } from "@phosphor-icons/react"
+import { CheckIcon, DownloadSimpleIcon, GitBranchIcon, HeartIcon } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
 
 import { Footer } from "@/components/footer"
@@ -17,7 +17,7 @@ import {
   CodeBlockTitle,
 } from "@/components/ui/code-block"
 import { LocaleProvider } from "@/lib/locale"
-import { COPY, REPO } from "./content"
+import { COPY, KOFI, REPO } from "./content"
 
 type Lang = keyof typeof COPY
 const LANGS: Lang[] = ["en", "de"]
@@ -84,6 +84,9 @@ export function App() {
         ]}
         actions={
           <>
+            <Button size="sm" render={<a href={KOFI} target="_blank" rel="noreferrer" />}>
+              <HeartIcon weight="fill" /> {c.nav.support}
+            </Button>
             <LocaleDropdown locales={LANGS} value={lang} onValueChange={(l) => setLang(l as Lang)} variant="ghost" />
             <ThemeToggle variant="ghost" />
           </>
@@ -144,26 +147,55 @@ export function App() {
 
         <Section id="start" title={c.start.title}>
           <p className="mb-8 max-w-2xl text-muted-foreground">{c.start.text}</p>
-          <ol className="grid gap-4 md:grid-cols-3">
-            {c.start.steps.map((step, i) => (
-              <li key={step.title} className="border p-5">
-                <span className="font-mono text-xs text-primary">0{i + 1}</span>
-                <p className="mt-2 font-medium">{step.title}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
-              </li>
+          <div className="mb-6 border-l-2 border-primary pl-4">
+            <p className="font-medium">{c.start.common.title}</p>
+            <p className="max-w-3xl text-sm text-muted-foreground">{c.start.common.text}</p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {c.start.ways.map((way) => (
+              <Card key={way.title} className="h-full">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    {way.title}
+                    <Badge variant="outline" className="font-mono">{way.badge}</Badge>
+                  </CardTitle>
+                  <CardDescription>{way.text}</CardDescription>
+                </CardHeader>
+                <div className="space-y-5 px-4 pb-4">
+                  <ul className="space-y-1.5 text-sm">
+                    {way.pros.map((pro) => (
+                      <li key={pro} className="flex gap-2">
+                        <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" /> {pro}
+                      </li>
+                    ))}
+                  </ul>
+                  <ol className="space-y-2 text-sm text-muted-foreground">
+                    {way.steps.map((step, i) => (
+                      <li key={step} className="flex gap-3">
+                        <span className="font-mono text-xs text-primary">0{i + 1}</span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {way.code && (
+                    <CodeBlock>
+                      <CodeBlockHeader>
+                        <CodeBlockTitle>{way.code.title}</CodeBlockTitle>
+                        <CodeBlockActions>
+                          <CodeBlockCopyButton value={way.code.body} />
+                        </CodeBlockActions>
+                      </CodeBlockHeader>
+                      <CodeBlockContent>{way.code.body}</CodeBlockContent>
+                    </CodeBlock>
+                  )}
+                  {way.note && <p className="text-xs text-muted-foreground">{way.note}</p>}
+                </div>
+              </Card>
             ))}
-          </ol>
-          <div className="mt-8 max-w-2xl space-y-3">
-            <CodeBlock>
-              <CodeBlockHeader>
-                <CodeBlockTitle>{c.start.botTitle}</CodeBlockTitle>
-                <CodeBlockActions>
-                  <CodeBlockCopyButton value={c.start.bot} />
-                </CodeBlockActions>
-              </CodeBlockHeader>
-              <CodeBlockContent>{c.start.bot}</CodeBlockContent>
-            </CodeBlock>
-            <p className="text-sm text-muted-foreground">{c.start.botNote}</p>
+          </div>
+          <div className="mt-6 border-l-2 border-primary pl-4">
+            <p className="font-medium">{c.start.pairTitle}</p>
+            <p className="max-w-3xl text-sm text-muted-foreground">{c.start.pairText}</p>
           </div>
         </Section>
 
@@ -174,6 +206,16 @@ export function App() {
             ))}
           </ul>
         </Section>
+
+        <Section id="support" title={c.support.title}>
+          <div className="flex flex-col items-start gap-5 border p-6 sm:p-8">
+            <p className="max-w-2xl text-lg">{c.support.text}</p>
+            <Button size="lg" render={<a href={KOFI} target="_blank" rel="noreferrer" />}>
+              <HeartIcon weight="fill" /> {c.support.button}
+            </Button>
+            <p className="font-mono text-xs text-muted-foreground">{c.support.note}</p>
+          </div>
+        </Section>
       </main>
       <Footer
         brand="discord-audio-relay"
@@ -182,6 +224,7 @@ export function App() {
           { label: "Source", href: REPO },
           { label: "Releases", href: `${REPO}/releases` },
           { label: "README", href: `${REPO}#readme` },
+          { label: "Ko-fi", href: KOFI },
         ]}
         copyright={`${c.footer.license} · © aytef`}
       />
