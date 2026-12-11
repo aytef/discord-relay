@@ -1,0 +1,33 @@
+# Baut die Landing Page und veröffentlicht sie nach https://pages.bytefor.ge/aytef/discord-audio-relay/
+# (git-pages, Path-Modus, siehe /home/docker/forgejo/pages/workflow-pages.yml). Nur der Zweig "pages".
+name: pages
+on:
+  push:
+    branches: [pages]
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Job-Container kennen den internen Namen "forgejo" nicht: öffentliche Adresse nehmen
+          github-server-url: https://git.bytefor.ge
+      - name: bun installieren
+        run: npm install -g bun@1.4.4
+      - name: abhängigkeiten installieren
+        run: bun install --frozen-lockfile
+      - name: bauen
+        run: bun run build
+      - name: veröffentlichen
+        env:
+          OWNER: ${{ forgejo.repository_owner }}
+          REPO: ${{ forgejo.event.repository.name }}
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          tar -cf /tmp/site.tar -C dist .
+          curl --fail-with-body -sS -X PUT \
+            -H "Host: pages.bytefor.ge" \
+            -H "Forge-Authorization: token $TOKEN" \
+            -H "Content-Type: application/x-tar" \
+            --data-binary @/tmp/site.tar "http://100.10.2.2:8791/$OWNER/$REPO/"
