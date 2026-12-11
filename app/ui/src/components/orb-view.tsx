@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider";
 import { t } from "@/i18n";
 import { decibel, loudness } from "@/lib/level";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const tool = "shrink-0 rounded-sm border-primary/30 bg-background/60 text-muted-foreground hover:text-foreground";
 
@@ -53,7 +54,7 @@ export function OrbView({ state, apps, onReload, onSelect, onToggle, onMute, onA
     <div id="orb-view" className="hud flex h-full flex-col gap-2 p-3 font-mono">
       <div className="flex gap-2">
         <SourceSelect selected={settings.selection} apps={apps} onSelect={onSelect} className="rounded-sm border-primary/30 bg-background/60" />
-        <Button id="refresh" variant="outline" size="icon" className={tool} aria-label={t("player.reload")} title={t("source.noApps")} onClick={onReload}><RefreshCw /></Button>
+        <Tip label={t("source.noApps")}><Button id="refresh" variant="outline" size="icon" className={tool} aria-label={t("player.reload")} onClick={onReload}><RefreshCw /></Button></Tip>
       </div>
 
       <div className="relative grid min-h-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 px-3">
@@ -63,8 +64,8 @@ export function OrbView({ state, apps, onReload, onSelect, onToggle, onMute, onA
           <Readout id="read-buffer" label={t("orb.buffer")} value={measured(`${bot.buffered * 20} ms`)} />
         </div>
 
-        <button type="button" id="toggle" aria-label={streaming ? t("player.stop") : t("player.start")} title={streaming ? t("orb.stopTitle") : t("orb.startTitle")} disabled={!streaming && !settings.selection} onClick={onToggle}
-          className="group relative size-[168px] cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed">
+        <Tip label={streaming ? t("orb.stopTitle") : t("orb.startTitle")}><button type="button" id="toggle" aria-label={streaming ? t("player.stop") : t("player.start")} disabled={!streaming && !settings.selection} onClick={onToggle}
+     className="group relative size-[168px] cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed">
           <Orb state={orb} level={streaming ? loudness(level) : 0} />
           <span className="absolute inset-0 flex flex-col items-center justify-center gap-1">
             {/* das Symbol sagt, was ein Klick tut; beim Senden erst beim Darüberfahren, damit der Orb frei bleibt */}
@@ -73,30 +74,30 @@ export function OrbView({ state, apps, onReload, onSelect, onToggle, onMute, onA
             </span>
             <span id="toggle-text" className="text-[10px] tracking-[0.25em] text-foreground uppercase [text-shadow:0_0_6px_var(--background),0_0_3px_var(--background)]">{label}</span>
           </span>
-        </button>
+        </button></Tip>
 
         <div className="space-y-5">
           <Readout id="read-loss" label={t("orb.loss")} value={measured(`${bot.underruns} · ${bot.dropped}`)} right />
           <QualityMenu bitrate={settings.bitrate} onChange={(bitrate) => void onAudio(percent / 100, bitrate)}
-            trigger={<button type="button" id="quality" aria-label={t("quality.aria", { kbps: settings.bitrate })} title={t("quality.change")} className="ml-auto block cursor-pointer rounded-sm text-right outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+            trigger={<Tip label={t("quality.change")}><button type="button" id="quality" aria-label={t("quality.aria", { kbps: settings.bitrate })} className="ml-auto block cursor-pointer rounded-sm text-right outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
               <span className="block text-[9px] tracking-[0.2em] text-muted-foreground uppercase">{t("orb.bitrate")}</span>
               <span className="block text-xs whitespace-nowrap tabular-nums">{settings.bitrate}k</span>
-            </button>} />
+            </button></Tip>} />
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <span title={title}>
+        <Tip label={title}><span>
           <Button id="mute" variant="outline" size="icon" className={cn(tool, muted && "border-primary bg-accent text-primary dark:border-primary dark:bg-accent dark:hover:bg-accent")} aria-label={t("mute.label")} aria-pressed={muted} disabled={!single} onClick={() => onMute(!settings.muteLocal)}>
             {muted ? <HeadphoneOff /> : <Headphones />}
           </Button>
-        </span>
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-primary/30 bg-background/60 px-2.5 py-1.5" title={t("volume.inChannel")}>
+        </span></Tip>
+        <Tip label={t("volume.inChannel")}><div className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-primary/30 bg-background/60 px-2.5 py-1.5">
           <span className="text-[9px] tracking-[0.2em] text-muted-foreground uppercase">{t("volume.short")}</span>
           <Slider {...slider} />
           <output id="volume-out" className="w-10 shrink-0 text-right text-[11px] tabular-nums">{percent} %</output>
-        </div>
-        <Button id="leave" variant="outline" size="icon" className={tool} aria-label={t("orb.leave")} title={t("orb.leave")} disabled={!bot.channel} onClick={onLeave}><LogOut /></Button>
+        </div></Tip>
+        <Tip label={t("orb.leave")}><Button id="leave" variant="outline" size="icon" className={tool} aria-label={t("orb.leave")} disabled={!bot.channel} onClick={onLeave}><LogOut /></Button></Tip>
       </div>
     </div>
   );

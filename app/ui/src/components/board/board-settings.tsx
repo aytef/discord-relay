@@ -6,16 +6,16 @@ import { Slider } from "@/components/ui/slider";
 import { t } from "@/i18n";
 import type { Prefs, PrefsPatch } from "@/lib/board";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 /** Durchsichtigkeit, Gesamtlautstärke und das Tastenkürzel „alle stoppen“. */
 export function BoardSettings({ prefs, error, onChange, onRemote, remoteOn, className }: { prefs: Prefs; error?: string; onChange: (patch: PrefsPatch) => void; onRemote: () => void; remoteOn: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-label={t("board.settings")} title={t("board.settings")}
-        className={cn("flex w-7 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", className)}>
+      <Tip label={t("board.settings")}><PopoverTrigger aria-label={t("board.settings")} className={cn("flex w-7 cursor-pointer self-stretch items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", className)}>
         <SlidersHorizontal className="size-3.5" />
-      </PopoverTrigger>
+      </PopoverTrigger></Tip>
       <PopoverContent align="end" className="w-[min(16rem,calc(100vw-1rem))] gap-3 rounded-sm p-3">
         <div className="space-y-1">
           <div className="flex items-center justify-between font-mono text-xs"><span className="text-primary">[{t("board.opacity")}]</span><span className="text-muted-foreground">{Math.round(prefs.opacity * 100)} %</span></div>

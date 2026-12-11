@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/i18n";
 import { prettyShortcut, shortcutFromEvent } from "@/lib/board";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 /**
  * Tastenkürzel aufnehmen: anklicken, dann die Tasten drücken. Esc bricht ab. Das Löschen ist ein eigener Knopf, damit auch
@@ -36,8 +37,7 @@ export function ShortcutField({ value, onChange, error, id, label }: { value: st
           <span className={cn("truncate", !value && !recording && "text-muted-foreground")}>{recording ? t("board.pressKeys") : value ? prettyShortcut(value) : t("board.noShortcut")}</span>
         </button>
         {value && !recording && (
-          <button type="button" onClick={() => onChange("")} aria-label={t("board.clearShortcut")} title={t("board.clearShortcut")}
-            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3.5" /></button>
+          <Tip label={t("board.clearShortcut")}><button type="button" onClick={() => onChange("")} aria-label={t("board.clearShortcut")} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3.5" /></button></Tip>
         )}
       </div>
       {(hint || error) && <p className={cn("text-[11px]", hint ? "text-muted-foreground" : "text-destructive")}>{hint || error}</p>}

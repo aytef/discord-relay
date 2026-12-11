@@ -12,6 +12,7 @@ import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { VIEWS, useView } from "@/lib/view";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const accentName = (hex: string) => { const preset = PRESETS.find((p) => p.hex === hex); return preset ? t(`accent.${preset.id}` as Key) : hex; };
 const swatch = "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border outline-offset-2";
@@ -47,12 +48,12 @@ function Appearance() {
         </div>
       </Group>
       <Group label={t("settings.theme")}>
-        <div role="radiogroup" aria-label={t("settings.themeLabel")} title={t("settings.themeSystemHint")} className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
+        <Tip label={t("settings.themeSystemHint")}><div role="radiogroup" aria-label={t("settings.themeLabel")} className="inline-flex overflow-hidden rounded-sm border font-mono text-xs">
           {THEMES.map((id) => (
             <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}
               className={cn("cursor-pointer px-3 py-1.5", theme === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t(`theme.${id}`)}</button>
           ))}
-        </div>
+        </div></Tip>
       </Group>
       </div>
       <Group label={t("settings.language")}>
@@ -69,16 +70,16 @@ function Appearance() {
             const on = accent === p.hex;
             const name = t(`accent.${p.id}` as Key);
             return (
-              <button key={p.id} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => setAccent(p.hex)}
-                style={{ background: p.hex ? css(accentColors(p.hex).light) : DEFAULT_ACCENT }} className={cn(swatch, on && "outline-2 outline-primary")}>
+              <Tip key={p.id} label={name}><button type="button" role="radio" aria-checked={on} aria-label={name} onClick={() => setAccent(p.hex)}
+        style={{ background: p.hex ? css(accentColors(p.hex).light) : DEFAULT_ACCENT }} className={cn(swatch, on && "outline-2 outline-primary")}>
                 {on && <Check className="size-4 text-white" />}
-              </button>
+              </button></Tip>
             );
           })}
-          <label title={t("settings.accentOwn")} className={cn(swatch, "overflow-hidden", own && "outline-2 outline-primary")} style={own ? { background: css(accentColors(accent).light) } : undefined}>
+          <Tip label={t("settings.accentOwn")}><label className={cn(swatch, "overflow-hidden", own && "outline-2 outline-primary")} style={own ? { background: css(accentColors(accent).light) } : undefined}>
             <Pipette className={cn("size-4", own ? "text-white" : "text-muted-foreground")} />
             <input type="color" aria-label={t("settings.accentPick")} value={accent ?? DEFAULT_ACCENT} onChange={(e) => setAccent(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-          </label>
+          </label></Tip>
         </div>
       </Group>
     </div>
@@ -136,9 +137,8 @@ function LocalConnection({ bot, onRestart, onStop, onInvite, onRename, onRemove 
         {bot.invite && (
           <div className="flex gap-2">
             <p id="invite" className="min-w-0 flex-1 truncate rounded-sm border px-3 py-1.5 font-mono text-[11px] select-text">{bot.invite}</p>
-            <Button id="copy-invite" variant="outline" size="icon" aria-label={copied ? t("local.copied") : t("local.copy")} title={copied ? t("local.copied") : t("local.copy")}
-              onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button>
-            <Button id="open-invite" variant="outline" className="font-mono text-xs" title={t("local.openTitle")} onClick={onInvite}><ExternalLink />{t("local.invite")}</Button>
+            <Tip label={copied ? t("local.copied") : t("local.copy")}><Button id="copy-invite" variant="outline" size="icon" aria-label={copied ? t("local.copied") : t("local.copy")} onClick={() => { void navigator.clipboard.writeText(bot.invite).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button></Tip>
+            <Tip label={t("local.openTitle")}><Button id="open-invite" variant="outline" className="font-mono text-xs" onClick={onInvite}><ExternalLink />{t("local.invite")}</Button></Tip>
           </div>
         )}
       </Group>
@@ -157,12 +157,12 @@ const MODES: { id: Mode; label: Key }[] = [{ id: "remote", label: "pair.tabServe
 /** Zwischen beiden Arten wechseln; die Einrichtung der anderen bleibt gespeichert. */
 function ModeSwitch({ mode, onSwitch }: { mode: Mode; onSwitch: (mode: Mode) => void }) {
   return (
-    <div role="radiogroup" aria-label={t("mode.label")} title={t("mode.hint")} className="flex overflow-hidden rounded-sm border font-mono text-xs">
+    <Tip label={t("mode.hint")}><div role="radiogroup" aria-label={t("mode.label")} className="flex overflow-hidden rounded-sm border font-mono text-xs">
       {MODES.map((m) => (
         <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => mode !== m.id && onSwitch(m.id)}
           className={cn("flex-1 cursor-pointer px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", mode === m.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t(m.label)}</button>
       ))}
-    </div>
+    </div></Tip>
   );
 }
 
@@ -188,7 +188,7 @@ export function Settings({ about, onRepository, localAvailable, paired, mode, on
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button id="done" variant="ghost" size="icon" aria-label={t("settings.back")} title={t("settings.back")} onClick={onDone}><ArrowLeft /></Button>
+        <Tip label={t("settings.back")}><Button id="done" variant="ghost" size="icon" aria-label={t("settings.back")} onClick={onDone}><ArrowLeft /></Button></Tip>
         <TabsList className="flex-1">
           <TabsTrigger value="appearance" className="font-mono text-xs">{t("settings.tabAppearance")}</TabsTrigger>
           <TabsTrigger value="connection" className="font-mono text-xs">{t("settings.tabConnection")}</TabsTrigger>

@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { t } from "@/i18n";
 import type { Snapshot } from "@/lib/relay";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const Dot = ({ state }: { state: Snapshot["link"]["state"] }) => (
   <span className={cn("size-1.5 shrink-0 rounded-full", state === "online" ? "bg-emerald-400" : state === "offline" ? "bg-muted-foreground/50" : "animate-pulse bg-amber-400")} />
@@ -31,23 +32,22 @@ export function StatusBar({ link, localBot }: { link?: Snapshot["link"]; localBo
   return (
     <footer className="flex h-8 shrink-0 items-center gap-3 border-t pr-4 pl-2 font-mono text-[11px] text-muted-foreground">
       <Popover>
-        <PopoverTrigger id="badge" data-state={state} title={t("status.show")}
-          className="flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground">
+        <Tip label={t("status.show")}><PopoverTrigger id="badge" data-state={state} className="flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground">
           <Dot state={state} />{badge}<ChevronUp aria-hidden="true" className="size-3 opacity-60" />
-        </PopoverTrigger>
+        </PopoverTrigger></Tip>
         <PopoverContent side="top" align="start" sideOffset={8} className="w-60 gap-2 rounded-md p-3 font-mono text-xs">
           <PopoverTitle className="text-xs font-normal text-primary">{t("status.title")}</PopoverTitle>
           <dl id="stats" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             {rows.map(([key, shown]) => (
               <div key={key} className="contents">
                 <dt className="text-muted-foreground">{key}</dt>
-                <dd className="truncate text-right" title={shown}>{shown}</dd>
+                <Tip label={shown}><dd className="truncate text-right">{shown}</dd></Tip>
               </div>
             ))}
           </dl>
         </PopoverContent>
       </Popover>
-      <span id="channel" className="ml-auto min-w-0 truncate" title={text}>{text}</span>
+      <Tip label={text}><span id="channel" className="ml-auto min-w-0 truncate">{text}</span></Tip>
     </footer>
   );
 }

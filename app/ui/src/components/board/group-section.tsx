@@ -4,6 +4,7 @@ import { useDrag } from "@/components/board/drag";
 import { t } from "@/i18n";
 import type { Group } from "@/lib/board";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const small = "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -43,11 +44,11 @@ export function GroupSection({ group, count, renaming, onToggle, onRename, onRen
         )}
         {!renaming && (
           <span className="flex shrink-0 items-center opacity-0 group-focus-within/head:opacity-100 group-hover/head:opacity-100">
-            <button type="button" className={small} onPointerDown={own} onClick={onRename} aria-label={t("board.renameGroup")} title={t("board.renameGroup")}><Pencil className="size-3" /></button>
+            <Tip label={t("board.renameGroup")}><button type="button" className={small} onPointerDown={own} onClick={onRename} aria-label={t("board.renameGroup")}><Pencil className="size-3" /></button></Tip>
             {confirm ? (
               <button type="button" className={cn(small, "w-auto px-1.5 font-mono text-[10px] text-destructive")} onPointerDown={own} onBlur={() => setConfirm(false)} onClick={onRemove}>{t("board.removeConfirm")}</button>
             ) : (
-              <button type="button" className={small} onPointerDown={own} onClick={() => setConfirm(true)} aria-label={t("board.removeGroup")} title={t("board.removeGroupHint")}><Trash2 className="size-3" /></button>
+              <Tip label={t("board.removeGroupHint")}><button type="button" className={small} onPointerDown={own} onClick={() => setConfirm(true)} aria-label={t("board.removeGroup")}><Trash2 className="size-3" /></button></Tip>
             )}
           </span>
         )}

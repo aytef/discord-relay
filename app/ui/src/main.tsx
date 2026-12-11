@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/app";
 import { BoardView } from "@/components/board/board-view";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { applyAccent } from "@/lib/theme";
 import "./index.css";
 
@@ -21,4 +22,4 @@ if (board) {
   // Design, Akzent und Sprache stellt man im Hauptfenster ein; das andere Fenster liest sie beim Wechsel neu
   window.addEventListener("storage", (e) => { if (e.key?.startsWith("relay.")) location.reload(); });
 }
-createRoot(document.getElementById("root")!).render(<StrictMode>{board ? <BoardView /> : <App />}</StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><TooltipProvider>{board ? <BoardView /> : <App />}</TooltipProvider></StrictMode>);

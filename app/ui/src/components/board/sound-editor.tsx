@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { t } from "@/i18n";
 import type { Group, Sound } from "@/lib/board";
+import { Tip } from "@/components/ui/tooltip";
 
 /** Name, Tastenkürzel und Lautstärke eines Klangs; ersetzt die Knöpfe, solange man bearbeitet. */
 export function SoundEditor({ sound, groups, index, count, error, onSave, onRemove, onShift, onMove, onCancel }: {
@@ -47,8 +48,8 @@ export function SoundEditor({ sound, groups, index, count, error, onSave, onRemo
         <Button type="submit" size="sm" className="font-mono text-xs">{t("board.save")}</Button>
         <Button type="button" size="sm" variant="outline" className="font-mono text-xs" onClick={onCancel}>{t("board.cancel")}</Button>
         <span className="ml-auto flex gap-1">
-          <Button type="button" size="icon-sm" variant="outline" disabled={index === 0} aria-label={t("board.moveEarlier")} title={t("board.moveEarlier")} onClick={() => onShift(-1)}><ArrowLeft /></Button>
-          <Button type="button" size="icon-sm" variant="outline" disabled={index >= count - 1} aria-label={t("board.moveLater")} title={t("board.moveLater")} onClick={() => onShift(1)}><ArrowRight /></Button>
+          <Tip label={t("board.moveEarlier")}><Button type="button" size="icon-sm" variant="outline" disabled={index === 0} aria-label={t("board.moveEarlier")} onClick={() => onShift(-1)}><ArrowLeft /></Button></Tip>
+          <Tip label={t("board.moveLater")}><Button type="button" size="icon-sm" variant="outline" disabled={index >= count - 1} aria-label={t("board.moveLater")} onClick={() => onShift(1)}><ArrowRight /></Button></Tip>
           <Button type="button" size="sm" variant={confirm ? "destructive" : "outline"} className="font-mono text-xs" onBlur={() => setConfirm(false)}
             onClick={() => (confirm ? onRemove() : setConfirm(true))}><Trash2 />{confirm ? t("board.removeConfirm") : t("board.remove")}</Button>
         </span>

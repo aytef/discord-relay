@@ -12,8 +12,9 @@ import type { Drop } from "@/lib/drop";
 import { invoke } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
-const bar = "flex w-7 shrink-0 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+const bar = "flex w-7 shrink-0 cursor-pointer self-stretch items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 const drag = { "data-tauri-drag-region": true };
 
 /** Das Soundboard-Fenster: Knöpfe mit eigenen Klängen und Tastenkürzeln, durchsichtig und anheftbar. */
@@ -54,18 +55,15 @@ export function BoardView() {
           <span className={cn("pointer-events-none size-1.5 shrink-0 rounded-full", streaming ? "bg-green-500" : "bg-muted-foreground/60")} aria-hidden />
           <span className="pointer-events-none truncate">{t("board.title")}</span>
         </h1>
-        <button type="button" id="board-toggle" className={cn(bar, streaming && "text-primary")} aria-pressed={streaming}
-          aria-label={streaming ? t("board.stopStream") : t("board.startStream")} title={streaming ? t("board.stopStream") : t("board.startStream")}
-          onClick={() => run(streaming ? "stop" : "start")}>{streaming ? <Square className="size-3.5" /> : <Play className="size-3.5" />}</button>
-        <button type="button" id="board-add" className={bar} aria-label={t("board.add")} title={t("board.add")} onClick={choose}><Plus className="size-3.5" /></button>
-        <button type="button" id="board-add-group" className={bar} aria-label={t("board.addGroup")} title={t("board.addGroup")} onClick={addGroup}><FolderPlus className="size-3.5" /></button>
-        <button type="button" id="board-stop-all" className={bar} aria-label={t("board.stopAll")} title={t("board.stopAll")} disabled={!state.playing.length} onClick={() => run("board_stop_all")}><VolumeOff className="size-3.5" /></button>
+        <Tip label={streaming ? t("board.stopStream") : t("board.startStream")}><button type="button" id="board-toggle" className={cn(bar, streaming && "text-primary")} aria-pressed={streaming}
+     aria-label={streaming ? t("board.stopStream") : t("board.startStream")} onClick={() => run(streaming ? "stop" : "start")}>{streaming ? <Square className="size-3.5" /> : <Play className="size-3.5" />}</button></Tip>
+        <Tip label={t("board.add")}><button type="button" id="board-add" className={bar} aria-label={t("board.add")} onClick={choose}><Plus className="size-3.5" /></button></Tip>
+        <Tip label={t("board.addGroup")}><button type="button" id="board-add-group" className={bar} aria-label={t("board.addGroup")} onClick={addGroup}><FolderPlus className="size-3.5" /></button></Tip>
+        <Tip label={t("board.stopAll")}><button type="button" id="board-stop-all" className={bar} aria-label={t("board.stopAll")} disabled={!state.playing.length} onClick={() => run("board_stop_all")}><VolumeOff className="size-3.5" /></button></Tip>
         <BoardSettings prefs={p} error={state.shortcutErrors.stop} onChange={prefs} onRemote={() => { setEditing(null); setRemoteOpen(true); }} remoteOn={state.remote.enabled} className="shrink-0" />
-        <button type="button" id="board-pin" className={cn(bar, p.pinned && "text-primary")} aria-pressed={p.pinned} aria-label={t("board.pin")} title={p.pinned ? t("board.unpin") : t("board.pin")}
-          onClick={() => prefs({ pinned: !p.pinned })}>{p.pinned ? <Pin className="size-3.5" /> : <PinOff className="size-3.5" />}</button>
-        <button type="button" id="board-lock" className={cn(bar, p.locked && "text-primary")} aria-pressed={p.locked} aria-label={t("board.lock")} title={p.locked ? t("board.unlock") : t("board.lock")}
-          onClick={() => prefs({ locked: !p.locked })}>{p.locked ? <LockKeyhole className="size-3.5" /> : <LockKeyholeOpen className="size-3.5" />}</button>
-        <button type="button" id="board-close" className={cn(bar, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} title={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
+        <Tip label={p.pinned ? t("board.unpin") : t("board.pin")}><button type="button" id="board-pin" className={cn(bar, p.pinned && "text-primary")} aria-pressed={p.pinned} aria-label={t("board.pin")} onClick={() => prefs({ pinned: !p.pinned })}>{p.pinned ? <Pin className="size-3.5" /> : <PinOff className="size-3.5" />}</button></Tip>
+        <Tip label={p.locked ? t("board.unlock") : t("board.lock")}><button type="button" id="board-lock" className={cn(bar, p.locked && "text-primary")} aria-pressed={p.locked} aria-label={t("board.lock")} onClick={() => prefs({ locked: !p.locked })}>{p.locked ? <LockKeyhole className="size-3.5" /> : <LockKeyholeOpen className="size-3.5" />}</button></Tip>
+        <Tip label={t("title.close")}><button type="button" id="board-close" className={cn(bar, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button></Tip>
       </header>
 
       <DragProvider sounds={sounds} groups={state.groups} scroller={body} onDrop={drop}>

@@ -3,6 +3,7 @@ import { t } from "@/i18n";
 import { invoke } from "@/lib/relay";
 import { IS_MAC } from "@/lib/platform";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const control = "flex w-11 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 // zieht das Fenster nur, wenn genau das Element mit dem Attribut angeklickt wird
@@ -30,12 +31,12 @@ export function TitleBar({ settingsOpen, onSettings, onBoard, orb }: Props) {
         relay
       </h1>
       <div className="flex self-stretch">
-        {onBoard && <button type="button" id="board" className={control} aria-label={t("title.board")} title={t("title.board")} onClick={onBoard}><LayoutGrid className="size-3.5" /></button>}
-        {orb && <button type="button" id="view" className={cn(control, orb.on && "text-primary")} aria-pressed={orb.on} aria-label={t("title.orbView")} title={orb.on ? t("title.toPlayer") : t("title.toOrb")} onClick={orb.toggle}><Orbit className="size-3.5" /></button>}
-        <button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label={t("title.settings")} title={t("title.settings")} onClick={onSettings}><Settings2 className="size-3.5" /></button>
+        {onBoard && <Tip label={t("title.board")}><button type="button" id="board" className={control} aria-label={t("title.board")} onClick={onBoard}><LayoutGrid className="size-3.5" /></button></Tip>}
+        {orb && <Tip label={orb.on ? t("title.toPlayer") : t("title.toOrb")}><button type="button" id="view" className={cn(control, orb.on && "text-primary")} aria-pressed={orb.on} aria-label={t("title.orbView")} onClick={orb.toggle}><Orbit className="size-3.5" /></button></Tip>}
+        <Tip label={t("title.settings")}><button type="button" id="settings" className={cn(control, settingsOpen && "bg-muted text-primary")} aria-pressed={settingsOpen} aria-label={t("title.settings")} onClick={onSettings}><Settings2 className="size-3.5" /></button></Tip>
         {!IS_MAC && <>
-          <button type="button" id="minimize" className={control} aria-label={t("title.minimize")} title={t("title.minimize")} onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button>
-          <button type="button" id="close" className={cn(control, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} title={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
+          <Tip label={t("title.minimize")}><button type="button" id="minimize" className={control} aria-label={t("title.minimize")} onClick={() => void invoke("window_minimize")}><Minus className="size-3.5" /></button></Tip>
+          <Tip label={t("title.close")}><button type="button" id="close" className={cn(control, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button></Tip>
         </>}
       </div>
     </header>

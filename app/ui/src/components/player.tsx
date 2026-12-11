@@ -5,6 +5,7 @@ import { Slider } from "@/components/ui/slider";
 import { t } from "@/i18n";
 import { loudness } from "@/lib/level";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const SEGMENTS = 32;
 // die beiden Knöpfe neben „Start“: Symbol mit kurzer Beschriftung darunter
@@ -34,16 +35,16 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
     <div id="player" className="rounded-md border bg-muted/30 p-3">
       <div className="flex gap-2">
         <SourceSelect selected={selected} apps={apps} onSelect={onSelect} />
-        <Button id="refresh" variant="outline" size="icon" aria-label={t("player.reload")} title={t("source.noApps")} onClick={onReload}><RefreshCw /></Button>
+        <Tip label={t("source.noApps")}><Button id="refresh" variant="outline" size="icon" aria-label={t("player.reload")} onClick={onReload}><RefreshCw /></Button></Tip>
       </div>
 
       <div className="mt-3"><Level value={streaming ? level : 0} /></div>
       <div className="mt-3 flex items-start justify-between">
-        <span title={title}>
+        <Tip label={title}><span>
           <Button id="mute" variant="ghost" className={cn(side, muted && "bg-accent text-accent-foreground")} aria-pressed={muted} disabled={!single} onClick={() => onMute(!settings.muteLocal)}>
             {muted ? <HeadphoneOff /> : <Headphones />}{t("mute.label")}
           </Button>
-        </span>
+        </span></Tip>
         <div className="flex flex-col items-center">
           <button type="button" id="toggle" aria-label={streaming ? t("player.stop") : t("player.start")} disabled={!streaming && !selected} onClick={onToggle}
             className={cn("relative flex size-16 cursor-pointer items-center justify-center rounded-full border border-primary transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40",
@@ -54,14 +55,14 @@ export function Player({ state, apps, onReload, onSelect, onToggle, onMute, onAu
           <p id="toggle-text" className="mt-2 font-mono text-[11px] tracking-[0.12em] uppercase">{streaming ? (bot.streaming ? t("player.running") : t("player.starting")) : t("player.start")}</p>
         </div>
         <QualityMenu bitrate={settings.bitrate} onChange={(bitrate) => void onAudio(percent / 100, bitrate)}
-          trigger={<Button id="quality" variant="ghost" className={side} aria-label={t("quality.aria", { kbps: settings.bitrate })} title={t("quality.title")}><AudioLines />{settings.bitrate} kbit/s</Button>} />
+          trigger={<Tip label={t("quality.title")}><Button id="quality" variant="ghost" className={side} aria-label={t("quality.aria", { kbps: settings.bitrate })}><AudioLines />{settings.bitrate} kbit/s</Button></Tip>} />
       </div>
 
-      <div className="mt-2 flex items-center gap-2.5" title={t("volume.inChannel")}>
+      <Tip label={t("volume.inChannel")}><div className="mt-2 flex items-center gap-2.5">
         <VolumeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <Slider {...slider} />
         <output id="volume-out" className="w-11 shrink-0 text-right font-mono text-[11px]">{percent} %</output>
-      </div>
+      </div></Tip>
     </div>
   );
 }

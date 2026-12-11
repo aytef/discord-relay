@@ -3,6 +3,7 @@ import { useDrag } from "@/components/board/drag";
 import { t } from "@/i18n";
 import { prettyShortcut, type Sound } from "@/lib/board";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 /** Ein Klang als Knopf: Name, Tastenkürzel, Fortschritt solange er spielt. */
 export function SoundCard({ sound, progress, ready, error, onPlay, onEdit }: {
@@ -27,10 +28,9 @@ export function SoundCard({ sound, progress, ready, error, onPlay, onEdit }: {
           <span className="truncate">{sound.shortcut ? prettyShortcut(sound.shortcut) : `${sound.seconds.toFixed(sound.seconds < 10 ? 1 : 0)} s`}</span>
         </span>
       </button>
-      <button type="button" onClick={onEdit} aria-label={t("board.edit", { name: sound.name })} title={t("board.edit", { name: sound.name })}
-        className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none group-hover/card:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
+      <Tip label={t("board.edit", { name: sound.name })}><button type="button" onClick={onEdit} aria-label={t("board.edit", { name: sound.name })} className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none group-hover/card:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
         <Pencil className="size-3" />
-      </button>
+      </button></Tip>
     </div>
   );
 }

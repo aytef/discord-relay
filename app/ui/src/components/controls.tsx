@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { IS_MAC } from "@/lib/platform";
 import type { AudioApp, Selection, Snapshot } from "@/lib/relay";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 const QUALITY = [64, 96, 128, 192] as const;
 const hint = (kind: Selection["kind"]) => t(kind === "app" ? "hint.app" : kind === "allExceptDiscord" ? "hint.allExceptDiscord" : "hint.all");
@@ -43,7 +44,7 @@ export function SourceSelect({ selected, apps, onSelect, className }: { selected
   };
   return (
     <Select items={items} value={value} onValueChange={choose}>
-      <SelectTrigger id="source" aria-label={t("source.label")} title={selected ? hint(selected.kind) : t("source.noApps")} className={cn("min-w-0 flex-1 font-mono text-xs", className)}><SelectValue placeholder={t("source.placeholder")} /></SelectTrigger>
+      <Tip label={selected ? hint(selected.kind) : t("source.noApps")}><SelectTrigger id="source" aria-label={t("source.label")} className={cn("min-w-0 flex-1 font-mono text-xs", className)}><SelectValue placeholder={t("source.placeholder")} /></SelectTrigger></Tip>
       <SelectContent alignItemWithTrigger={false} className="max-h-72">
         {items.map((i) => <SelectItem key={i.value} value={i.value} className="font-mono text-xs">{i.label}</SelectItem>)}
       </SelectContent>
@@ -58,7 +59,7 @@ export function QualityMenu({ bitrate, onChange, trigger }: { bitrate: number; o
       <DropdownMenuTrigger render={trigger} />
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-mono text-[11px]" title={t("quality.limit")}>{t("quality.label")}</DropdownMenuLabel>
+          <Tip label={t("quality.limit")}><DropdownMenuLabel className="font-mono text-[11px]">{t("quality.label")}</DropdownMenuLabel></Tip>
           <DropdownMenuRadioGroup value={bitrate} onValueChange={(v) => onChange(Number(v))}>
             {QUALITY.map((q) => <DropdownMenuRadioItem key={q} value={q} closeOnClick className="font-mono text-xs">{t(`quality.${q}`)}</DropdownMenuRadioItem>)}
           </DropdownMenuRadioGroup>

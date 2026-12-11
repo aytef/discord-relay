@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import type { RemoteInfo } from "@/lib/board";
 import { invoke } from "@/lib/relay";
 import { cn } from "@/lib/utils";
+import { Tip } from "@/components/ui/tooltip";
 
 /** Soundboard am Handy bedienen: Webserver im lokalen Netz ein- und ausschalten, QR-Code zum Öffnen. */
 export function RemotePanel({ remote, onSet, onNewCode, onBack }: {
@@ -35,7 +36,7 @@ export function RemotePanel({ remote, onSet, onNewCode, onBack }: {
   return (
     <div className="page-enter space-y-3 p-3">
       <div className="flex items-center gap-2">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("board.back")} title={t("board.back")} onClick={onBack}><ArrowLeft /></Button>
+        <Tip label={t("board.back")}><Button type="button" variant="ghost" size="icon-sm" aria-label={t("board.back")} onClick={onBack}><ArrowLeft /></Button></Tip>
         <h2 className="font-mono text-xs font-semibold">{t("board.remote")}</h2>
       </div>
 
@@ -61,8 +62,7 @@ export function RemotePanel({ remote, onSet, onNewCode, onBack }: {
               <p className="text-center text-[11px] text-muted-foreground">{t("board.remoteScan")}</p>
               <div className="flex gap-2">
                 <p className="min-w-0 flex-1 truncate rounded-sm border px-2 py-1.5 font-mono text-[11px] select-text">{remote.url.replace(/#.*$/, "#…")}</p>
-                <Button type="button" variant="outline" size="icon" aria-label={copied ? t("local.copied") : t("board.remoteCopy")} title={copied ? t("local.copied") : t("board.remoteCopy")}
-                  onClick={() => { void navigator.clipboard.writeText(remote.url).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button>
+                <Tip label={copied ? t("local.copied") : t("board.remoteCopy")}><Button type="button" variant="outline" size="icon" aria-label={copied ? t("local.copied") : t("board.remoteCopy")} onClick={() => { void navigator.clipboard.writeText(remote.url).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? <Check /> : <Copy />}</Button></Tip>
               </div>
             </div>
           )}

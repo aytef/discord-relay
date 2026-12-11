@@ -3,6 +3,7 @@ import { Logo } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import type { About as Info } from "@/lib/relay";
+import { Tip } from "@/components/ui/tooltip";
 
 const AUTHOR = "aytef";
 
@@ -32,8 +33,8 @@ export function About({ about, onRepository }: { about?: Info; onRepository: () 
         <Row label={t("about.version")}><span id="version" className="select-text">{about?.version ?? "–"}</span></Row>
         <Row label={t("about.source")}>
           {repository ? <>
-            <span id="repository" className="min-w-0 flex-1 truncate select-text" title={repository}>{repository.replace(/^https:\/\//, "")}</span>
-            <Button id="open-repository" variant="outline" size="icon" aria-label={t("about.open")} title={t("about.openTitle")} onClick={onRepository}><ExternalLink /></Button>
+            <Tip label={repository}><span id="repository" className="min-w-0 flex-1 truncate select-text">{repository.replace(/^https:\/\//, "")}</span></Tip>
+            <Tip label={t("about.openTitle")}><Button id="open-repository" variant="outline" size="icon" aria-label={t("about.open")} onClick={onRepository}><ExternalLink /></Button></Tip>
           </> : <span id="repository" className="text-muted-foreground">{t("about.soon")}</span>}
         </Row>
       </dl>
