@@ -2,6 +2,7 @@ import { CheckIcon, DownloadSimpleIcon, GitBranchIcon, HeartIcon } from "@phosph
 import { useEffect, useState } from "react"
 
 import { Footer } from "@/components/footer"
+import { HeroHud } from "@/components/hero-hud"
 import { LocaleDropdown } from "@/components/locale-switcher"
 import { Navbar } from "@/components/navbar"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -108,9 +109,7 @@ export function App() {
             </div>
             <p className="font-mono text-xs text-muted-foreground">{c.hero.note}</p>
           </div>
-          <div className="mx-auto w-full max-w-md border bg-card p-2">
-            <Shot name="player" alt={c.appAlt} className="w-full" />
-          </div>
+          <HeroHud labels={c.hud} />
         </section>
 
         <Section id="features" title={c.features.title}>

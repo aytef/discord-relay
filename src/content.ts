@@ -1,3 +1,5 @@
+import type { HudLabels } from "@/components/hero-hud"
+
 // Alle Texte der Seite, englisch und deutsch. Neue Sprache = neuer Block mit denselben Schlüsseln.
 export const REPO = "https://git.bytefor.ge/aytef/discord-audio-relay"
 export const KOFI = "https://ko-fi.com/aytef"
@@ -19,7 +21,7 @@ export type Copy = {
   legal: { title: string; items: string[] }
   status: { title: string; items: string[] }
   footer: { description: string; links: { label: string; href: string }[]; license: string }
-  appAlt: string
+  hud: HudLabels
 }
 
 export const COPY: Record<"en" | "de", Copy> = {
@@ -116,7 +118,7 @@ export const COPY: Record<"en" | "de", Copy> = {
       ],
     },
     footer: { description: "Play your computer's audio in Discord, through your own bot.", links: [], license: "MIT license" },
-    appAlt: "The companion app playing a program into a voice channel",
+    hud: { level: "level", buffer: "buffer", loss: "loss", bitrate: "bitrate", idle: "ready", live: "live", start: "Start the demo", stop: "Stop the demo", demo: "Demo with simulated values" },
   },
   de: {
     nav: { features: "Funktionen", soundboard: "Soundboard", start: "Loslegen", status: "Stand", support: "Unterstützen" },
@@ -211,6 +213,6 @@ export const COPY: Record<"en" | "de", Copy> = {
       ],
     },
     footer: { description: "Den Ton deines Computers in Discord abspielen, über deinen eigenen Bot.", links: [], license: "MIT-Lizenz" },
-    appAlt: "Die Begleit-App spielt ein Programm in einen Sprachkanal",
+    hud: { level: "Pegel", buffer: "Puffer", loss: "Verlust", bitrate: "Bitrate", idle: "bereit", live: "live", start: "Demo starten", stop: "Demo stoppen", demo: "Demo mit simulierten Werten" },
   },
 }

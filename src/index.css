@@ -173,3 +173,9 @@
     font-feature-settings: "ss01", "cv11";
   }
 }
+/* Hero: Anzeige wie die Orb-Ansicht der App, feines Raster, zur Mitte hin am deutlichsten */
+.hud { position: relative; isolation: isolate; }
+.hud::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(color-mix(in oklab, var(--primary) 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklab, var(--primary) 14%, transparent) 1px, transparent 1px);
+  background-size: 21px 21px; background-position: center;
+  mask-image: radial-gradient(ellipse at center, #000 15%, transparent 75%); }
