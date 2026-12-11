@@ -67,5 +67,15 @@
   "board.newGroup": "Neue Gruppe",
   "board.tooManyGroups": "Höchstens {max} Gruppen.",
   "engine.nameLength": "Der Name muss 2 bis 32 Zeichen lang sein.",
-  "engine.botNotRunning": "Der lokale Bot läuft nicht."
+  "engine.botNotRunning": "Der lokale Bot läuft nicht.",
+  "remote.title": "soundboard",
+  "remote.stopAll": "Alle stoppen",
+  "remote.connecting": "verbinde …",
+  "remote.empty": "Noch keine Sounds. Lege sie in der App am PC an.",
+  "remote.groupEmpty": "Leer.",
+  "remote.notStreaming": "Es wird gerade nichts übertragen. Drücke in der App am PC „Start“: Sounds laufen nur währenddessen.",
+  "remote.noAccess": "Kein Zugang. Scanne den QR-Code im Soundboard am PC erneut.",
+  "remote.offline": "Der PC ist nicht erreichbar.",
+  "board.badPort": "Der Port muss zwischen 1024 und 65535 liegen.",
+  "board.badUrl": "Die öffentliche Adresse muss mit http:// oder https:// beginnen und darf keine Leerzeichen enthalten."
 }

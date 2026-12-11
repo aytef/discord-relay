@@ -191,5 +191,22 @@
   "local.name": "bot name",
   "local.nameSave": "rename",
   "local.nameBusy": "renaming …",
-  "local.nameHint": "The name Discord shows for the bot. Discord allows only a few changes per hour."
+  "local.nameHint": "The name Discord shows for the bot. Discord allows only a few changes per hour.",
+  "board.back": "Back",
+  "board.remote": "Control from a phone",
+  "board.remoteOnShort": "on",
+  "board.remoteOffShort": "off",
+  "board.remoteEnable": "Allow control from a phone in the local network",
+  "board.remoteRunning": "running on port {port}",
+  "board.remoteStopped": "not running",
+  "board.remoteFailed": "The server cannot start: {error}",
+  "board.remoteQr": "QR code to open the soundboard on a phone",
+  "board.remoteScan": "Scan with the phone's camera. The code in it is the key: show it only to people who may play sounds.",
+  "board.remoteCopy": "Copy the address with the code",
+  "board.remoteCode": "New code",
+  "board.remoteCodeConfirm": "Lock out all phones?",
+  "board.remotePort": "port",
+  "board.remoteAddress": "public address",
+  "board.remoteAddressHint": "Optional. If you make the server reachable through a reverse proxy or VPN with HTTPS, enter that address here: the QR code then points to it.",
+  "board.remoteNote": "The phone can play sounds and stop them, and sees names and groups; nothing else. The connection is not encrypted (plain HTTP): use it only in a network you trust, or put your own HTTPS in front. Windows may ask once to allow the app in the firewall."
 }

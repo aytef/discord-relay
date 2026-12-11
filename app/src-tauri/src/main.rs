@@ -218,6 +218,26 @@ mod ui {
         board.move_group(&id, before.as_deref())
     }
     #[tauri::command]
+    fn board_remote_set(board: Board, host: State<crate::soundboard::RemoteHost>, enabled: bool, port: u16, public_url: String) -> Result<(), String> {
+        let result = board.set_remote(enabled, port, &public_url).map(|_| ());
+        crate::soundboard::apply_remote(&board, &host);
+        result
+    }
+    /// Neuer Zugangscode: Handys mit dem alten sind ausgesperrt.
+    #[tauri::command]
+    fn board_remote_code(board: Board) -> Result<(), String> {
+        board.new_remote_token()
+    }
+    /// Der QR-Code zur Adresse mit Zugangscode (SVG); leer, solange der Zugang aus ist.
+    #[tauri::command]
+    fn board_remote_qr(board: Board) -> Result<String, String> {
+        let url = board.remote_url();
+        if url.is_empty() {
+            return Ok(String::new());
+        }
+        relay_core::remote::qr_svg(&url)
+    }
+    #[tauri::command]
     fn board_prefs(app: tauri::AppHandle, board: Board, patch: PrefsPatch) -> Result<(), String> {
         let result = board.set_prefs(patch);
         if let Ok(prefs) = &result {
@@ -288,6 +308,9 @@ mod ui {
                 app.manage(Mutex::new(engine));
                 let board = Soundboard::load(&app.path().app_config_dir()?, mixer, switch, crate::soundboard::shortcut_id());
                 crate::soundboard::apply_shortcuts(&board, app.handle());
+                let host = crate::soundboard::RemoteHost::default();
+                crate::soundboard::apply_remote(&board, &host);
+                app.manage(host);
                 app.manage(board);
                 crate::tray::install(app)?;
                 Ok(())
@@ -319,6 +342,9 @@ mod ui {
                 board_update,
                 board_remove,
                 board_shift,
+                board_remote_set,
+                board_remote_code,
+                board_remote_qr,
                 board_move_sound,
                 board_group_add,
                 board_group_rename,

@@ -10,6 +10,28 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 pub const LABEL: &str = "soundboard";
 
+/// Der Webserver für das Handy, solange er eingeschaltet ist.
+#[derive(Default)]
+pub struct RemoteHost(std::sync::Mutex<Option<relay_core::remote::Server>>);
+
+/// Server zum gespeicherten Stand der Einstellungen passend starten oder beenden; ein Fehler (Port belegt) steht danach im Stand.
+pub fn apply_remote(store: &Arc<Store>, host: &RemoteHost) {
+    let mut running = host.0.lock().unwrap();
+    *running = None; // der alte hört auf und gibt den Port frei
+    let cfg = store.remote();
+    if !cfg.enabled {
+        store.set_remote_status(false, String::new());
+        return;
+    }
+    match relay_core::remote::Server::start(&format!("0.0.0.0:{}", cfg.port), store.clone()) {
+        Ok(server) => {
+            *running = Some(server);
+            store.set_remote_status(true, String::new());
+        }
+        Err(e) => store.set_remote_status(false, e),
+    }
+}
+
 /// Prüfung für den Speicher: gleiche Kennung = dasselbe Kürzel (z. B. "Ctrl+KeyA" und "Control+KeyA").
 pub fn shortcut_id() -> relay_core::soundboard::ShortcutId {
     Arc::new(|text| Shortcut::from_str(text).ok().map(|s| u64::from(s.id())))

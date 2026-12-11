@@ -6,6 +6,7 @@ export type Sound = { id: string; name: string; file: string; shortcut: string; 
 export type Group = { id: string; name: string; collapsed: boolean };
 export type Prefs = { opacity: number; volume: number; pinned: boolean; locked: boolean; stopShortcut: string };
 export type BoardState = {
+  remote: RemoteInfo;
   sounds: Sound[];
   groups: Group[];
   prefs: Prefs;
@@ -14,6 +15,7 @@ export type BoardState = {
   /** Kürzel, die sich nicht belegen ließen: Sound-ID (bzw. "stop") → Grund */
   shortcutErrors: Record<string, string>;
 };
+export type RemoteInfo = { enabled: boolean; port: number; publicUrl: string; running: boolean; error: string; url: string };
 export type PrefsPatch = Partial<Prefs>;
 
 export const AUDIO_EXTENSIONS = ["mp3", "wav", "ogg", "flac", "m4a", "aac"];

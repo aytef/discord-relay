@@ -1,4 +1,5 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Smartphone, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { ShortcutField } from "@/components/board/shortcut-field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -7,9 +8,10 @@ import type { Prefs, PrefsPatch } from "@/lib/board";
 import { cn } from "@/lib/utils";
 
 /** Durchsichtigkeit, Gesamtlautstärke und das Tastenkürzel „alle stoppen“. */
-export function BoardSettings({ prefs, error, onChange, className }: { prefs: Prefs; error?: string; onChange: (patch: PrefsPatch) => void; className?: string }) {
+export function BoardSettings({ prefs, error, onChange, onRemote, remoteOn, className }: { prefs: Prefs; error?: string; onChange: (patch: PrefsPatch) => void; onRemote: () => void; remoteOn: boolean; className?: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger aria-label={t("board.settings")} title={t("board.settings")}
         className={cn("flex w-7 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", className)}>
         <SlidersHorizontal className="size-3.5" />
@@ -28,6 +30,10 @@ export function BoardSettings({ prefs, error, onChange, className }: { prefs: Pr
           <span className="font-mono text-xs text-primary">[{t("board.stopShortcut")}]</span>
           <ShortcutField label={t("board.stopShortcut")} value={prefs.stopShortcut} error={error} onChange={(shortcut) => onChange({ stopShortcut: shortcut })} />
         </div>
+        <button type="button" onClick={() => { setOpen(false); onRemote(); }}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-sm border px-2 py-1.5 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+          <Smartphone className="size-3.5 shrink-0" /><span className="flex-1">{t("board.remote")}</span><span className={remoteOn ? "text-primary" : "text-muted-foreground"}>{remoteOn ? t("board.remoteOnShort") : t("board.remoteOffShort")}</span>
+        </button>
       </PopoverContent>
     </Popover>
   );

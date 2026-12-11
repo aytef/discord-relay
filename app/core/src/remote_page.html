@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>{{title}}</title>
+<style>
+:root { --bg:#fff; --fg:#16161a; --muted:#6b6b76; --line:#e3e3e8; --card:#f6f6f9; --accent:#6d4aff; --accent-fg:#fff; --bad:#c62828; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0b0c0e; --fg:#ececf1; --muted:#9a9aa6; --line:#26262d; --card:#15161a; --accent:#9b84ff; --accent-fg:#14102a; --bad:#ff6b6b; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+body { padding-bottom:env(safe-area-inset-bottom); user-select:none; -webkit-user-select:none; }
+header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top)); background:var(--bg); border-bottom:1px solid var(--line); }
+h1 { margin:0; flex:1; font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; display:flex; align-items:center; gap:8px; }
+.dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .dot.on { background:#2e9e57; }
+#stop { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:9px 14px; font:inherit; font-size:14px; }
+#stop:active { background:var(--line); }
+main { padding:10px 10px 28px; }
+details { margin:0 0 6px; } summary { list-style:none; cursor:pointer; padding:10px 4px; font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; display:flex; gap:8px; align-items:center; }
+summary::-webkit-details-marker { display:none; } summary::before { content:"▸"; color:var(--muted); transition:transform .15s; } details[open] > summary::before { transform:rotate(90deg); }
+.n { color:var(--muted); font-weight:400; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; padding-bottom:6px; }
+.b { position:relative; overflow:hidden; min-height:72px; padding:10px; text-align:left; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--fg); font:inherit; display:flex; flex-direction:column; justify-content:space-between; gap:6px; touch-action:manipulation; }
+.b:active { transform:scale(.97); } .b.on { border-color:var(--accent); }
+.b span { position:relative; } .b .t { font-weight:500; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .b .s { font:11px ui-monospace,monospace; color:var(--muted); }
+.bar { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb,var(--accent) 22%,transparent); width:0; transition:width .1s linear; }
+#msg { position:fixed; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom)); padding:12px 14px; border-radius:10px; background:var(--fg); color:var(--bg); font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:3; }
+#msg.show { opacity:1; }
+#empty,#hint { text-align:center; color:var(--muted); font:13px ui-monospace,monospace; padding:24px 12px; }
+</style>
+</head>
+<body>
+<header><h1><span class="dot" id="dot"></span>{{title}}</h1><button id="stop" type="button">{{stopAll}}</button></header>
+<main id="main"><p id="hint">{{connecting}}</p></main>
+<div id="msg" role="status"></div>
+<script>
+"use strict";
+// Der Zugangscode steht im Teil nach "#" der Adresse: der geht nie an einen Server oder in ein Protokoll. Er bleibt in dieser Sitzung.
+const T = {{texts}};
+let token = location.hash.slice(1);
+if (token) { try { sessionStorage.setItem("t", token); } catch (e) {} history.replaceState(null, "", location.pathname); }
+else { try { token = sessionStorage.getItem("t") || ""; } catch (e) {} }
+const $ = (id) => document.getElementById(id);
+let timer = 0, shownMsg = 0, last = "", open = new Set(), seen = false;
+function say(text) { const m = $("msg"); m.textContent = text; m.classList.add("show"); clearTimeout(shownMsg); shownMsg = setTimeout(() => m.classList.remove("show"), 3500); }
+async function api(path, method) {
+  const r = await fetch(path, { method: method || "GET", headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (r.status === 401) throw new Error("auth");
+  if (r.status === 204) return null;
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.message || String(r.status));
+  return body;
+}
+function button(s, playing) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "b" + (playing ? " on" : ""); b.dataset.id = s.id;
+  const bar = document.createElement("i"); bar.className = "bar"; bar.style.width = playing ? Math.min(100, playing.progress * 100) + "%" : "0";
+  const t = document.createElement("span"); t.className = "t"; t.textContent = s.name;
+  const d = document.createElement("span"); d.className = "s"; d.textContent = s.seconds.toFixed(s.seconds < 10 ? 1 : 0) + " s";
+  b.append(bar, t, d); return b;
+}
+function render(state) {
+  $("dot").className = "dot" + (state.streaming ? " on" : "");
+  const key = JSON.stringify(state);
+  if (key === last) return; last = key;
+  const playing = new Map(state.playing.map((p) => [p.id, p]));
+  const main = $("main"); main.replaceChildren();
+  if (!state.sounds.length) { const p = document.createElement("p"); p.id = "empty"; p.textContent = T.empty; main.append(p); return; }
+  const grid = (list) => { const g = document.createElement("div"); g.className = "grid"; list.forEach((s) => g.append(button(s, playing.get(s.id)))); return g; };
+  const loose = state.sounds.filter((s) => !s.group);
+  if (loose.length) main.append(grid(loose));
+  for (const g of state.groups) {
+    const own = state.sounds.filter((s) => s.group === g.id);
+    const d = document.createElement("details"); d.dataset.id = g.id;
+    d.open = seen ? open.has(g.id) : !g.collapsed;
+    d.addEventListener("toggle", () => { d.open ? open.add(g.id) : open.delete(g.id); });
+    const sum = document.createElement("summary"); sum.append(g.name + " "); const n = document.createElement("span"); n.className = "n"; n.textContent = own.length; sum.append(n);
+    d.append(sum, own.length ? grid(own) : Object.assign(document.createElement("p"), { id: "hint", textContent: T.groupEmpty }));
+    main.append(d);
+  }
+  if (!seen) { seen = true; for (const g of state.groups) if (!g.collapsed) open.add(g.id); }
+  if (!state.streaming) { const p = document.createElement("p"); p.id = "hint"; p.textContent = T.notStreaming; main.append(p); }
+}
+async function poll() {
+  clearTimeout(timer); let fast = false;
+  try {
+    const state = await api("/api/state"); render(state); fast = state.playing.length > 0;
+  } catch (e) {
+    $("dot").className = "dot";
+    if (e.message === "auth") { $("main").replaceChildren(Object.assign(document.createElement("p"), { id: "hint", textContent: T.noAccess })); last = ""; return; }
+    last = ""; if (!$("hint")) $("main").replaceChildren(Object.assign(document.createElement("p"), { id: "hint", textContent: T.offline }));
+  }
+  timer = setTimeout(poll, fast ? 150 : 900);
+}
+$("main").addEventListener("click", async (e) => {
+  const b = e.target.closest(".b"); if (!b) return;
+  if (navigator.vibrate) navigator.vibrate(12);
+  try { await api("/api/play/" + encodeURIComponent(b.dataset.id), "POST"); poll(); } catch (err) { say(err.message === "auth" ? T.noAccess : err.message); }
+});
+$("stop").addEventListener("click", async () => { try { await api("/api/stop", "POST"); poll(); } catch (err) { say(err.message === "auth" ? T.noAccess : err.message); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+poll();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ pub mod i18n;
 pub mod mute;
 pub mod procs;
 pub mod protocol;
+pub mod remote;
 pub mod resample;
 pub mod sidecar;
 pub mod soundboard;

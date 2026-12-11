@@ -82,18 +82,52 @@ impl Default for Prefs {
     }
 }
 
+/// Soundboard per Handy (siehe `remote`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RemoteConfig {
+    pub enabled: bool,
+    pub port: u16,
+    /// Zugangscode; leer, solange der Zugang nie eingeschaltet war
+    pub token: String,
+    /// Adresse, unter der der Server von außen erreichbar ist (z. B. hinter einem Reverse Proxy mit TLS); leer: die lokale
+    pub public_url: String,
+}
+
+impl Default for RemoteConfig {
+    fn default() -> Self {
+        Self { enabled: false, port: 8787, token: String::new(), public_url: String::new() }
+    }
+}
+
+/// Was die Oberfläche über den Handy-Zugang braucht.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteInfo {
+    pub enabled: bool,
+    pub port: u16,
+    pub public_url: String,
+    /// Der Server läuft wirklich (er kann am Port scheitern)
+    pub running: bool,
+    pub error: String,
+    /// Adresse mit Zugangscode zum Öffnen am Handy; leer, solange aus
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Data {
     sounds: Vec<Sound>,
     groups: Vec<Group>,
     prefs: Prefs,
+    remote: RemoteConfig,
 }
 
 /// Was die Oberfläche des Soundboards braucht.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoardState {
+    pub remote: RemoteInfo,
     sounds: Vec<Sound>,
     groups: Vec<Group>,
     prefs: Prefs,
@@ -129,6 +163,8 @@ pub struct Store {
     data: Mutex<Data>,
     clips: Mutex<HashMap<String, Clip>>,
     errors: Mutex<HashMap<String, String>>,
+    /// (läuft, Fehler) des Handy-Servers; setzt der Betriebssystem-Teil
+    remote_status: Mutex<(bool, String)>,
     board: Board,
     switch: Switch,
     counter: AtomicU32,
@@ -149,6 +185,7 @@ impl Store {
             data: Mutex::new(data),
             clips: Mutex::new(HashMap::new()),
             errors: Mutex::new(HashMap::new()),
+            remote_status: Mutex::new((false, String::new())),
             board,
             switch,
             counter: AtomicU32::new(0),
@@ -185,6 +222,7 @@ impl Store {
     pub fn state(&self) -> BoardState {
         let data = self.data.lock().unwrap().clone();
         BoardState {
+            remote: self.remote_info(&data.remote),
             sounds: data.sounds,
             groups: data.groups,
             prefs: data.prefs,
@@ -192,6 +230,68 @@ impl Store {
             streaming: self.switch.running(),
             shortcut_errors: self.errors.lock().unwrap().clone(),
         }
+    }
+
+    fn remote_info(&self, cfg: &RemoteConfig) -> RemoteInfo {
+        let (running, error) = self.remote_status.lock().unwrap().clone();
+        RemoteInfo {
+            enabled: cfg.enabled,
+            port: cfg.port,
+            public_url: cfg.public_url.clone(),
+            running,
+            error,
+            url: if cfg.enabled { crate::remote::access_url(&cfg.public_url, cfg.port, &cfg.token) } else { String::new() },
+        }
+    }
+
+    pub fn remote(&self) -> RemoteConfig {
+        self.data.lock().unwrap().remote.clone()
+    }
+
+    pub fn remote_url(&self) -> String {
+        self.remote_info(&self.remote()).url
+    }
+
+    /// Der Handy-Zugang ein-/ausschalten und einstellen. Beim ersten Einschalten entsteht der Zugangscode.
+    pub fn set_remote(&self, enabled: bool, port: u16, public_url: &str) -> Result<RemoteConfig, String> {
+        if port < 1024 {
+            return Err(t("board.badPort"));
+        }
+        let public_url = public_url.trim();
+        if !public_url.is_empty() && (public_url.len() > 200 || !(public_url.starts_with("http://") || public_url.starts_with("https://")) || public_url.chars().any(char::is_whitespace)) {
+            return Err(t("board.badUrl"));
+        }
+        let mut data = self.data.lock().unwrap();
+        data.remote.enabled = enabled;
+        data.remote.port = port;
+        data.remote.public_url = public_url.to_string();
+        if data.remote.token.is_empty() {
+            data.remote.token = crate::remote::new_token();
+        }
+        self.save(&data)?;
+        Ok(data.remote.clone())
+    }
+
+    /// Einen neuen Zugangscode: der alte QR-Code und alle Handys, die ihn kennen, sind damit ausgesperrt.
+    pub fn new_remote_token(&self) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        data.remote.token = crate::remote::new_token();
+        self.save(&data)
+    }
+
+    pub fn set_remote_status(&self, running: bool, error: String) {
+        *self.remote_status.lock().unwrap() = (running, error);
+    }
+
+    /// Was die Handy-Seite sehen darf: Namen, Gruppen, was spielt. Keine Tastenkürzel, Dateien oder Einstellungen.
+    pub fn remote_view(&self) -> serde_json::Value {
+        let data = self.data.lock().unwrap();
+        serde_json::json!({
+            "sounds": data.sounds.iter().map(|s| serde_json::json!({ "id": s.id, "name": s.name, "group": s.group, "seconds": s.seconds })).collect::<Vec<_>>(),
+            "groups": data.groups,
+            "playing": self.board.playing().into_iter().map(|p| serde_json::json!({ "id": p.id, "progress": p.progress })).collect::<Vec<_>>(),
+            "streaming": self.switch.running(),
+        })
     }
 
     pub fn prefs(&self) -> Prefs {
@@ -488,7 +588,7 @@ pub enum Action {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::board::tests::wav;
     use std::collections::hash_map::DefaultHasher;
@@ -508,25 +608,25 @@ mod tests {
         })
     }
 
-    struct Fixture {
-        dir: PathBuf,
-        store: Arc<Store>,
-        board: Board,
-        switch: Switch,
+    pub(crate) struct Fixture {
+        pub(crate) dir: PathBuf,
+        pub(crate) store: Arc<Store>,
+        pub(crate) board: Board,
+        pub(crate) switch: Switch,
     }
     impl Fixture {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!("relay-store-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             Self::at(dir)
         }
-        fn at(dir: PathBuf) -> Self {
+        pub(crate) fn at(dir: PathBuf) -> Self {
             let (board, switch) = (Board::default(), Switch::default());
             let store = Store::load(&dir.join("config"), board.clone(), switch.clone(), rules());
             Self { dir, store, board, switch }
         }
-        fn source(&self, name: &str, seconds: f32) -> PathBuf {
+        pub(crate) fn source(&self, name: &str, seconds: f32) -> PathBuf {
             let path = self.dir.join(name);
             std::fs::write(&path, wav(48_000, 2, seconds)).unwrap();
             path

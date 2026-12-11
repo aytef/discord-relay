@@ -191,5 +191,22 @@
   "local.name": "bot-name",
   "local.nameSave": "umbenennen",
   "local.nameBusy": "benenne um …",
-  "local.nameHint": "Der Name, den Discord für den Bot zeigt. Discord erlaubt nur wenige Änderungen pro Stunde."
+  "local.nameHint": "Der Name, den Discord für den Bot zeigt. Discord erlaubt nur wenige Änderungen pro Stunde.",
+  "board.back": "Zurück",
+  "board.remote": "Mit dem Handy bedienen",
+  "board.remoteOnShort": "an",
+  "board.remoteOffShort": "aus",
+  "board.remoteEnable": "Bedienung per Handy im lokalen Netz erlauben",
+  "board.remoteRunning": "läuft auf Port {port}",
+  "board.remoteStopped": "läuft nicht",
+  "board.remoteFailed": "Der Server startet nicht: {error}",
+  "board.remoteQr": "QR-Code zum Öffnen des Soundboards am Handy",
+  "board.remoteScan": "Mit der Kamera des Handys scannen. Der Code darin ist der Schlüssel: zeige ihn nur Leuten, die Sounds abspielen dürfen.",
+  "board.remoteCopy": "Adresse mit Code kopieren",
+  "board.remoteCode": "Neuer Code",
+  "board.remoteCodeConfirm": "Alle Handys aussperren?",
+  "board.remotePort": "port",
+  "board.remoteAddress": "öffentliche adresse",
+  "board.remoteAddressHint": "Optional. Machst du den Server über einen Reverse Proxy oder ein VPN mit HTTPS erreichbar, trage diese Adresse hier ein: der QR-Code zeigt dann darauf.",
+  "board.remoteNote": "Das Handy kann Sounds abspielen und stoppen und sieht Namen und Gruppen, sonst nichts. Die Verbindung ist nicht verschlüsselt (schlichtes HTTP): nutze sie nur in einem Netz, dem du vertraust, oder schalte dein eigenes HTTPS davor. Windows fragt einmal, ob die App durch die Firewall darf."
 }

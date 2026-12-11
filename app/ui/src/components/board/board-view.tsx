@@ -2,6 +2,7 @@ import { FolderPlus, LockKeyhole, LockKeyholeOpen, Pin, PinOff, Play, Plus, Squa
 import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { DragProvider } from "@/components/board/drag";
 import { Library } from "@/components/board/library";
+import { RemotePanel } from "@/components/board/remote-panel";
 import { BoardSettings } from "@/components/board/board-settings";
 import { SoundEditor } from "@/components/board/sound-editor";
 import { Toaster, toast } from "@/components/ui/toast";
@@ -22,6 +23,7 @@ export function BoardView() {
   const { state, call } = useBoard();
   const [editing, setEditing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const body = useRef<HTMLDivElement>(null);
 
   const say = useCallback((text: string, type: "error" | "warning" = "error") => { toast.add({ id: "board", type, description: text, timeout: 6000 }); }, []);
@@ -58,7 +60,7 @@ export function BoardView() {
         <button type="button" id="board-add" className={bar} aria-label={t("board.add")} title={t("board.add")} onClick={choose}><Plus className="size-3.5" /></button>
         <button type="button" id="board-add-group" className={bar} aria-label={t("board.addGroup")} title={t("board.addGroup")} onClick={addGroup}><FolderPlus className="size-3.5" /></button>
         <button type="button" id="board-stop-all" className={bar} aria-label={t("board.stopAll")} title={t("board.stopAll")} disabled={!state.playing.length} onClick={() => run("board_stop_all")}><VolumeOff className="size-3.5" /></button>
-        <BoardSettings prefs={p} error={state.shortcutErrors.stop} onChange={prefs} className="shrink-0" />
+        <BoardSettings prefs={p} error={state.shortcutErrors.stop} onChange={prefs} onRemote={() => { setEditing(null); setRemoteOpen(true); }} remoteOn={state.remote.enabled} className="shrink-0" />
         <button type="button" id="board-pin" className={cn(bar, p.pinned && "text-primary")} aria-pressed={p.pinned} aria-label={t("board.pin")} title={p.pinned ? t("board.unpin") : t("board.pin")}
           onClick={() => prefs({ pinned: !p.pinned })}>{p.pinned ? <Pin className="size-3.5" /> : <PinOff className="size-3.5" />}</button>
         <button type="button" id="board-lock" className={cn(bar, p.locked && "text-primary")} aria-pressed={p.locked} aria-label={t("board.lock")} title={p.locked ? t("board.unlock") : t("board.lock")}
@@ -68,7 +70,10 @@ export function BoardView() {
 
       <DragProvider sounds={sounds} groups={state.groups} scroller={body} onDrop={drop}>
         <div ref={body} className="board-body relative min-h-0 flex-1 overflow-y-auto">
-          {sound ? (
+          {remoteOpen ? (
+            <RemotePanel remote={state.remote} onBack={() => setRemoteOpen(false)}
+              onSet={(enabled, port, publicUrl) => call("board_remote_set", { enabled, port, publicUrl })} onNewCode={() => call("board_remote_code")} />
+          ) : sound ? (
             <SoundEditor key={sound.id} sound={sound} groups={state.groups} index={sounds.filter((s) => s.group === sound.group).indexOf(sound)} count={sounds.filter((s) => s.group === sound.group).length} error={state.shortcutErrors[sound.id]}
               onSave={async (name, shortcut, volume) => { await call("board_update", { id: sound.id, name, shortcut, volume }); setEditing(null); }}
               onRemove={() => { setEditing(null); run("board_remove", { id: sound.id }); }}
