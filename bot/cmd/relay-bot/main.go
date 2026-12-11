@@ -6,21 +6,26 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/disgoorg/disgo"
 	"github.com/disgoorg/disgo/bot"
 	"github.com/disgoorg/disgo/cache"
+	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/events"
 	"github.com/disgoorg/disgo/gateway"
+	"github.com/disgoorg/disgo/rest"
 	disgovoice "github.com/disgoorg/disgo/voice"
 	"github.com/thomas-vilte/dave-go/session"
 
@@ -82,9 +87,14 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var command atomic.Pointer[func(local.Command)] // gesetzt, sobald der Discord-Client da ist
 	if cfg.Local {
-		// endet die App, endet der Bot; hängt das Aufräumen, spätestens nach drei Sekunden
-		local.WatchParent(os.Stdin, func() {
+		// endet die App, endet der Bot; hängt das Aufräumen, spätestens nach drei Sekunden. Die Zeilen der App sind Befehle.
+		local.Listen(os.Stdin, func(c local.Command) {
+			if h := command.Load(); h != nil {
+				(*h)(c)
+			}
+		}, func() {
 			time.AfterFunc(3*time.Second, func() { os.Exit(0) })
 			stop()
 		})
@@ -103,6 +113,15 @@ func run() int {
 	)
 	if err != nil { // Token unlesbar oder Discord nicht erreichbar
 		return fail(cfg, "Discord client", err, local.ClientFailure(err))
+	}
+
+	if cfg.Local {
+		handler := func(c local.Command) {
+			if c.Cmd == "rename" {
+				go rename(client, c.Name)
+			}
+		}
+		command.Store(&handler)
 	}
 
 	app := &discordapp.App{Client: client, Config: cfg, Access: access, Pairing: pairing, Settings: settings, Log: log, TestTone: voice.TestTone}
@@ -154,4 +173,45 @@ func run() int {
 	_ = app.Arbiter.Leave(cfg.OwnerID)
 	client.Close(bye)
 	return 0
+}
+
+// rename ändert den Namen des Bots bei Discord (Befehl der App) und meldet das Ergebnis. Discord erlaubt das nur wenige Male pro Stunde.
+func rename(client *bot.Client, wanted string) {
+	name := strings.TrimSpace(wanted)
+	if n := utf8.RuneCountInString(name); n < 2 || n > 32 {
+		local.Emit(os.Stdout, local.RenameFailed{Event: "renamefailed", Code: "length", Message: i18n.Default().T("local.renameLength")})
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	user, err := client.Rest.UpdateCurrentUser(discord.UserUpdate{Username: name}, rest.WithCtx(ctx))
+	if err != nil {
+		local.Emit(os.Stdout, renameFailure(err))
+		return
+	}
+	local.Emit(os.Stdout, local.Renamed{Event: "renamed", Bot: user.Username})
+}
+
+// renameFailure ordnet die Antwort von Discord ein. Der Text von Discord steht dabei, damit man sieht, was nicht gefällt.
+func renameFailure(err error) local.RenameFailed {
+	var failure *rest.Error
+	if errors.As(err, &failure) {
+		if failure.Response != nil && failure.Response.StatusCode == http.StatusTooManyRequests ||
+			strings.Contains(strings.ToLower(failure.Message+string(failure.Errors)), "too fast") {
+			return local.RenameFailed{Event: "renamefailed", Code: "rate", Message: i18n.Default().T("local.renameRate")}
+		}
+		text := failure.Message
+		if text == "" || len(failure.Errors) > 2 {
+			text = string(failure.Errors)
+		}
+		return local.RenameFailed{Event: "renamefailed", Code: "rejected", Message: i18n.Default().T("local.renameRejected", "error", truncate(text, 200))}
+	}
+	return local.RenameFailed{Event: "renamefailed", Code: "rejected", Message: i18n.Default().T("local.renameRejected", "error", truncate(err.Error(), 200))}
+}
+
+func truncate(text string, n int) string {
+	if r := []rune(text); len(r) > n {
+		return string(r[:n])
+	}
+	return text
 }

@@ -27,6 +27,15 @@ pub enum LocalEvent {
         code: String,
         message: String,
     },
+    /// Der Bot heißt jetzt so (Antwort auf `rename`).
+    Renamed {
+        bot: String,
+    },
+    /// Discord hat den neuen Namen nicht angenommen; `message` ist schon in der Sprache des Bots.
+    RenameFailed {
+        code: String,
+        message: String,
+    },
     /// Nicht vom Bot gemeldet: der Prozess ist zu Ende.
     #[serde(skip)]
     Exited,
@@ -99,6 +108,13 @@ impl Sidecar {
         self.events.try_iter().collect()
     }
 
+    /// Einen Befehl an den Bot schicken (eine Zeile JSON auf seiner Standardeingabe).
+    pub fn send(&mut self, command: &serde_json::Value) -> Result<(), String> {
+        use std::io::Write;
+        let line = self.line.as_mut().ok_or_else(|| crate::i18n::t("engine.botNotRunning"))?;
+        writeln!(line, "{command}").and_then(|_| line.flush()).map_err(|e| e.to_string())
+    }
+
     pub fn stop(&mut self) {
         self.line = None; // Leitung zu: der Bot räumt auf und geht
         let began = Instant::now();
@@ -149,6 +165,18 @@ mod tests {
             true
         });
         found
+    }
+
+    #[test]
+    fn namensmeldungen_werden_gelesen() {
+        let output = b"@relay {\"event\":\"renamed\",\"bot\":\"Neu\"}\n@relay {\"event\":\"renamefailed\",\"code\":\"rate\",\"message\":\"sp\xc3\xa4ter\"}\n";
+        assert_eq!(
+            collect(output),
+            [
+                LocalEvent::Renamed { bot: "Neu".into() },
+                LocalEvent::RenameFailed { code: "rate".into(), message: "später".into() }
+            ]
+        );
     }
 
     #[test]

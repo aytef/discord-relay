@@ -61,3 +61,42 @@ func TestEndeDerEingabeRaeumtAufDatenAlleinNicht(t *testing.T) {
 		t.Fatal("nicht bemerkt")
 	}
 }
+
+func TestBefehleDerAppWerdenGelesenUndDasEndeMeldet(t *testing.T) {
+	r, w := io.Pipe()
+	commands := make(chan Command, 4)
+	gone := make(chan struct{}, 1)
+	Listen(r, func(c Command) { commands <- c }, func() { gone <- struct{}{} })
+	io.WriteString(w, "kein json\n{\"cmd\":\"rename\",\"name\":\"Neuer Name\"}\n{\"name\":\"ohne Befehl\"}\n\n")
+	select {
+	case c := <-commands:
+		if c.Cmd != "rename" || c.Name != "Neuer Name" {
+			t.Fatal(c)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("kein Befehl")
+	}
+	select {
+	case c := <-commands:
+		t.Fatal("unerwartet", c)
+	case <-gone:
+		t.Fatal("zu früh beendet")
+	case <-time.After(150 * time.Millisecond):
+	}
+	w.Close()
+	select {
+	case <-gone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Ende der Eingabe nicht gemeldet")
+	}
+}
+
+func TestNamensmeldungenPassenZurApp(t *testing.T) {
+	var out bytes.Buffer
+	Emit(&out, Renamed{"renamed", "Neu"})
+	Emit(&out, RenameFailed{"renamefailed", "rate", "später"})
+	want := "@relay {\"event\":\"renamed\",\"bot\":\"Neu\"}\n@relay {\"event\":\"renamefailed\",\"code\":\"rate\",\"message\":\"später\"}\n"
+	if out.String() != want {
+		t.Fatal(out.String())
+	}
+}

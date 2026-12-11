@@ -81,6 +81,10 @@ mod ui {
     fn stop_local(engine: Shared) {
         engine.lock().unwrap().halt_local()
     }
+    #[tauri::command]
+    fn rename_bot(engine: Shared, name: String) -> Result<(), String> {
+        engine.lock().unwrap().rename_bot(&name)
+    }
     /// Ohne Argument: die Oberfläche kann keine eigene Adresse öffnen lassen.
     #[tauri::command]
     fn open_invite(engine: Shared) -> Result<(), String> {
@@ -298,6 +302,7 @@ mod ui {
                 restart_local,
                 stop_local,
                 open_invite,
+                rename_bot,
                 open_repository,
                 set_mode,
                 set_language,

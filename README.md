@@ -14,7 +14,7 @@ Windows: program → companion app (capture, Opus) ──wss──▶ reverse pr
 | `docs/` | Release notes |
 
 > **Note:** The app and the bot speak English and German (see [Languages](#languages)). The app's labels are quoted below in their English wording; in German the same labels
-> read "server-adresse", "eigener bot", "muted here" and so on.
+> read "server-adresse", "lokaler bot", "muted here" and so on.
 
 `DISCORD_OWNER_ID` is the **manager**. The manager can allow further users (see [Several users](#several-users)). Each user has exactly one paired device. The bot runs on
 **any number of servers**: it joins the voice channel you are in and follows you when you switch, also to another server.
@@ -130,7 +130,7 @@ does is missing: on Windows WebView2 must be present (it comes with Windows 11),
 **Parts of the Windows installer.** On the "Components" page you choose **companion app** and **Discord bot**, at least one of them. Updates and a
 reinstall keep the choice; deselected parts are removed. Unattended: `/S`, plus `/NOBOT` or `/NOAPP`. The download is always the same
 size, only the installation differs.
-- **App only:** for use with a bot on a server. The "own bot" tab then shows how to install it later.
+- **App only:** for use with a bot on a server. The "local bot" tab then shows how to install it later.
 - **Bot only:** Start menu → **"Discord Relay Bot"** (`start-bot.cmd`). On first start an `.env` is created and opens in the editor: enter `DISCORD_TOKEN` and
   `DISCORD_OWNER_ID`, save, close the editor. The bot runs as long as the window is open (no autostart). By default it listens only on
   this computer (`ws://127.0.0.1:8790/relay`); other devices need a reverse proxy with TLS. `.env` and data (`bot-data/`) are in the
@@ -141,8 +141,8 @@ marked "RELAY"). **With a different Tauri CLI version** fetch that version's tem
 
 The installer is **not signed**: Windows SmartScreen warns on first start.
 
-### Own bot in the app (without a server)
-When setting up, choose the tab **"own bot"** instead of "server address". The app then starts the bundled bot on your computer; it runs only
+### Local bot in the app (without a server)
+When setting up, choose the tab **"local bot"** instead of "server address". The app then starts the bundled bot on your computer; it runs only
 while the app runs and needs neither a server nor a reverse proxy.
 
 1. <https://discord.com/developers/applications> → **New Application** → **Bot** → **Reset Token** and copy it. "Privileged Gateway Intents" are not needed.
@@ -150,6 +150,8 @@ while the app runs and needs neither a server nor a reverse proxy.
 2. Turn on developer mode in Discord, right-click yourself → **Copy User ID**.
 3. Enter both in the app. The token is kept in the system's secret store.
 4. **Settings → "connection" → "invite"** opens the link in the browser (the icon next to it copies it); invite the bot to your server. There you can also stop the bot ("stop bot") and start it again; "Start" in the player and the next program start start it as well.
+
+**Settings → "connection"** also has the bot's **name**: type a new one and press "rename" (2 to 32 characters; Discord allows only a few changes per hour and says so if it refuses).
 
 You do not have to pair anything; `/pair` is disabled for this bot. Under `/relay` "Pair", "Unpair" and "Manage users" are therefore missing (other devices cannot reach the bot), "Follow servers" stays. The field "Operation" shows whether the bot runs locally or through a server.
 
@@ -244,7 +246,7 @@ logging (`internal/voice/davelog.go`).
 
 **As a sidecar of the app:** `bun tools/build-app.ts` builds the app together with the bot (result in `build/`). The bot alone: `go run ./tools/sidecar`
 (any target from any machine through `TAURI_ENV_TARGET_TRIPLE`); `cargo tauri build` builds it itself. The app starts it with `RELAY_LOCAL=1`, `DISCORD_TOKEN`,
-`DISCORD_OWNER_ID` and `DATA_DIR`, keeps its standard input open as a lifeline (the bot ends when it closes) and reads `@relay {JSON}` lines (`ready`, `servers`, `error`) from its standard output.
+`DISCORD_OWNER_ID` and `DATA_DIR`, keeps its standard input open as a lifeline (the bot ends when it closes) and reads `@relay {JSON}` lines (`ready`, `servers`, `renamed`, `renamefailed`, `error`) from its standard output. One JSON command per line on its standard input is accepted as well: `{"cmd":"rename","name":"…"}` changes the bot's name at Discord.
 A channel change, also on the same server, rebuilds the voice connection: a short gap and a new key exchange.
 
 **Size:** Windows x64 12.2 MB, macOS arm64 11.4 MB, Docker image 22.7 MB.

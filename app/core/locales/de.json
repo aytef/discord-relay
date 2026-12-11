@@ -30,7 +30,7 @@
   "engine.notPaired": "Noch nicht gekoppelt.",
   "engine.botExited": "Der lokale Bot wurde unerwartet beendet.",
   "engine.chooseSource": "Bitte zuerst eine Tonquelle wählen.",
-  "engine.botNotReady": "Der eigene Bot ist noch nicht bereit. Gleich noch einmal versuchen.",
+  "engine.botNotReady": "Der lokale Bot ist noch nicht bereit. Gleich noch einmal versuchen.",
   "engine.noConnection": "Keine Verbindung.",
   "app.noRepository": "Es ist noch kein öffentliches Repository eingetragen.",
   "local.browserFailed": "Browser lässt sich nicht öffnen: {error}",
@@ -65,5 +65,7 @@
   "board.stopAll": "Alle stoppen",
   "board.noGroup": "Diese Gruppe gibt es nicht mehr.",
   "board.newGroup": "Neue Gruppe",
-  "board.tooManyGroups": "Höchstens {max} Gruppen."
+  "board.tooManyGroups": "Höchstens {max} Gruppen.",
+  "engine.nameLength": "Der Name muss 2 bis 32 Zeichen lang sein.",
+  "engine.botNotRunning": "Der lokale Bot läuft nicht."
 }

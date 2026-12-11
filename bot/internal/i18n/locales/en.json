@@ -1,7 +1,9 @@
 {
   "_name": "English",
-  "_discord": ["en-US", "en-GB"],
-
+  "_discord": [
+    "en-US",
+    "en-GB"
+  ],
   "cmd.relay": "Status of the app with buttons to pair and unpair",
   "cmd.pair": "One-time code to pair the companion app",
   "cmd.unpair": "Sign the paired app out",
@@ -9,21 +11,17 @@
   "cmd.join": "Joins your voice channel",
   "cmd.leave": "Leaves the voice channel",
   "cmd.test": "Plays a short test tone",
-
   "yes": "yes",
   "no": "no",
   "none": "none",
   "someone": "someone",
-
   "deny.notAllowed": "You are not allowed to use this bot.",
   "deny.dmNeeded": "This only works in a direct message to me.",
   "deny.localPairing": "This bot runs locally inside the companion app. The app pairs itself.",
   "deny.localUsers": "This bot runs locally inside the companion app. There are no further users.",
   "deny.ownerNeeded": "Only the manager of the bot can do that.",
-
   "presence.free": "Free",
   "presence.busy": "Busy: {name}",
-
   "pairing.title": "Pair the companion app",
   "pairing.description": "Enter these details in the app.",
   "pairing.serverAddress": "Server address",
@@ -31,7 +29,6 @@
   "pairing.valid": "Valid",
   "pairing.expires": "Expires <t:{time}:R> and works only once.",
   "pairing.footer": "An app that was paired before is signed out when the code is redeemed.",
-
   "panel.title": "Relay status",
   "panel.asOf": "As of <t:{time}:T>",
   "panel.summary.notPaired": "No app paired.",
@@ -58,17 +55,14 @@
   "panel.btn.followOff": "Turn follow servers off",
   "panel.btn.users": "Manage users",
   "panel.btn.invite": "Invite bot",
-
   "unpaired.nothing.title": "No app paired",
   "unpaired.nothing.text": "There was nothing to sign out. To pair: /pair",
   "unpaired.done.title": "App unpaired",
   "unpaired.done.text": "The app was signed out and can no longer send. To pair again: /pair",
-
   "paired.title": "App paired successfully",
   "paired.description": "The companion app is connected. Join a voice channel and press Start in the app.",
   "paired.footer": "Was that not you? Sign out right away with /unpair.",
   "paired.btn.show": "Show relay status",
-
   "users.title": "Manage users",
   "users.none": "Nobody except you is allowed.",
   "users.managerAlways": "You as manager are always allowed.",
@@ -81,7 +75,6 @@
   "users.modal.label": "User name or user ID",
   "users.modal.description": "The person must be on a server with the bot.",
   "users.modal.placeholder": "e.g. max.muster or 123456789012345678",
-
   "users.notice.bot": "Bots cannot be allowed.",
   "users.notice.saveFailed": "That could not be saved.",
   "users.notice.exists": "{name} is already allowed.",
@@ -93,16 +86,13 @@
   "users.notice.nobody": "Nobody found. The search covers the members of the servers with the bot; the user ID is sure to work.",
   "users.notice.searchFailed": "The search failed. Try the user ID.",
   "users.notice.choose": "No exact user name. Please choose.",
-
   "status.line": "Channel: {channel} · app paired: {paired} · sending: {sending} · buffer: {buffer} · dropped: {dropped} · dropouts: {underruns}",
   "status.occupiedBy": " · occupied by <@{user}>",
-
   "voice.left": "I left.",
   "voice.joined": "I am in “{channel}”.",
   "voice.testRunning": "Test tone is playing (low, then high).",
   "voice.testBlocked": "Your app is sending right now. Stop it for the test tone.",
   "voice.errorPrefix": "Error: {message}",
-
   "err.busy": "The bot is currently used by someone else.",
   "err.notInVoice": "You are not in a voice channel: join one and start again",
   "err.gone": "The voice connection could not be set up (left in the meantime)",
@@ -110,5 +100,8 @@
   "err.connectFailed": "The voice connection could not be set up (UDP blocked or encryption failed?): {cause}",
   "local.network": "Discord cannot be reached. Check the internet connection.",
   "local.token": "Discord rejects the bot token. Please copy it again.",
-  "err.taken": "Someone else took over the bot."
+  "err.taken": "Someone else took over the bot.",
+  "local.renameLength": "The name must have 2 to 32 characters.",
+  "local.renameRate": "Discord only allows changing a bot's name a few times per hour. Try again later.",
+  "local.renameRejected": "Discord did not accept the name: {error}"
 }

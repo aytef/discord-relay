@@ -1,7 +1,8 @@
 {
   "_name": "Deutsch",
-  "_discord": ["de"],
-
+  "_discord": [
+    "de"
+  ],
   "cmd.relay": "Status der App mit Knöpfen zum Koppeln und Entkoppeln",
   "cmd.pair": "Einmalcode, um die Companion-App zu koppeln",
   "cmd.unpair": "Gekoppelte App abmelden",
@@ -9,21 +10,17 @@
   "cmd.join": "Kommt in deinen Sprachkanal",
   "cmd.leave": "Verlässt den Sprachkanal",
   "cmd.test": "Spielt einen kurzen Testton",
-
   "yes": "ja",
   "no": "nein",
   "none": "keiner",
   "someone": "jemand",
-
   "deny.notAllowed": "Du darfst diesen Bot nicht benutzen.",
   "deny.dmNeeded": "Das geht nur in der Direktnachricht an mich.",
   "deny.localPairing": "Dieser Bot läuft lokal in der Companion-App. Sie koppelt sich selbst.",
   "deny.localUsers": "Dieser Bot läuft lokal in der Companion-App. Dort gibt es keine weiteren Benutzer.",
   "deny.ownerNeeded": "Das darf nur der Verwalter des Bots.",
-
   "presence.free": "Frei",
   "presence.busy": "Besetzt: {name}",
-
   "pairing.title": "Companion-App koppeln",
   "pairing.description": "Gib diese Angaben in der App ein.",
   "pairing.serverAddress": "Server-Adresse",
@@ -31,7 +28,6 @@
   "pairing.valid": "Gültig",
   "pairing.expires": "Läuft <t:{time}:R> ab und gilt nur einmal.",
   "pairing.footer": "Eine bisher gekoppelte App wird beim Einlösen abgemeldet.",
-
   "panel.title": "Relay-Status",
   "panel.asOf": "Stand: <t:{time}:T>",
   "panel.summary.notPaired": "Keine App gekoppelt.",
@@ -58,17 +54,14 @@
   "panel.btn.followOff": "Serverfolgen ausschalten",
   "panel.btn.users": "Benutzer verwalten",
   "panel.btn.invite": "Bot einladen",
-
   "unpaired.nothing.title": "Keine App gekoppelt",
   "unpaired.nothing.text": "Es gab nichts abzumelden. Zum Koppeln: /pair",
   "unpaired.done.title": "App entkoppelt",
   "unpaired.done.text": "Die App wurde abgemeldet und kann nichts mehr senden. Zum erneuten Koppeln: /pair",
-
   "paired.title": "App erfolgreich gekoppelt",
   "paired.description": "Die Companion-App ist verbunden. Tritt einem Sprachkanal bei und drücke in der App auf Start.",
   "paired.footer": "Warst du das nicht? Mit /unpair sofort abmelden.",
   "paired.btn.show": "Relay-Status anzeigen",
-
   "users.title": "Benutzer verwalten",
   "users.none": "Außer dir ist niemand freigeschaltet.",
   "users.managerAlways": "Du als Verwalter darfst immer.",
@@ -81,7 +74,6 @@
   "users.modal.label": "Benutzername oder Benutzer-ID",
   "users.modal.description": "Die Person muss auf einem Server mit dem Bot sein.",
   "users.modal.placeholder": "z. B. max.muster oder 123456789012345678",
-
   "users.notice.bot": "Bots lassen sich nicht freischalten.",
   "users.notice.saveFailed": "Das ließ sich nicht speichern.",
   "users.notice.exists": "{name} ist schon freigeschaltet.",
@@ -93,16 +85,13 @@
   "users.notice.nobody": "Niemand gefunden. Gesucht wird unter den Mitgliedern der Server mit dem Bot; mit der Benutzer-ID klappt es sicher.",
   "users.notice.searchFailed": "Die Suche ist fehlgeschlagen. Versuch es mit der Benutzer-ID.",
   "users.notice.choose": "Kein genauer Benutzername. Bitte wähle aus.",
-
   "status.line": "Kanal: {channel} · App gekoppelt: {paired} · sendet: {sending} · Puffer: {buffer} · verworfen: {dropped} · Aussetzer: {underruns}",
   "status.occupiedBy": " · belegt von <@{user}>",
-
   "voice.left": "Bin raus.",
   "voice.joined": "Bin in „{channel}“.",
   "voice.testRunning": "Testton läuft (tief, dann hoch).",
   "voice.testBlocked": "Gerade sendet deine App. Stoppe sie für den Testton.",
   "voice.errorPrefix": "Fehler: {message}",
-
   "err.busy": "Der Bot wird gerade von jemand anderem benutzt.",
   "err.notInVoice": "Du bist in keinem Sprachkanal: tritt einem bei und starte dann erneut",
   "err.gone": "Sprachverbindung kam nicht zustande (unterwegs verlassen)",
@@ -110,5 +99,8 @@
   "err.connectFailed": "Sprachverbindung kam nicht zustande (UDP gesperrt oder Verschlüsselung gescheitert?): {cause}",
   "local.network": "Discord ist nicht erreichbar. Prüfe die Internetverbindung.",
   "local.token": "Discord lehnt den Bot-Token ab. Bitte neu kopieren.",
-  "err.taken": "Jemand anderes hat den Bot übernommen."
+  "err.taken": "Jemand anderes hat den Bot übernommen.",
+  "local.renameLength": "Der Name muss 2 bis 32 Zeichen lang sein.",
+  "local.renameRate": "Discord erlaubt nur wenige Namensänderungen pro Stunde. Versuche es später noch einmal.",
+  "local.renameRejected": "Discord hat den Namen nicht angenommen: {error}"
 }

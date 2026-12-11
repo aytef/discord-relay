@@ -16,6 +16,8 @@ pub struct LocalStatus {
     pub bot: String,
     pub invite: String,
     pub servers: u32,
+    /// Eine Namensänderung läuft gerade (Discord antwortet noch)
+    pub renaming: bool,
 }
 
 impl Default for LocalStatus {
@@ -26,6 +28,7 @@ impl Default for LocalStatus {
             bot: String::new(),
             invite: String::new(),
             servers: 0,
+            renaming: false,
         }
     }
 }

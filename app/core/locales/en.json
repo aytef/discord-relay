@@ -30,7 +30,7 @@
   "engine.notPaired": "Not paired yet.",
   "engine.botExited": "The local bot ended unexpectedly.",
   "engine.chooseSource": "Please choose an audio source first.",
-  "engine.botNotReady": "The own bot is not ready yet. Try again in a moment.",
+  "engine.botNotReady": "The local bot is not ready yet. Try again in a moment.",
   "engine.noConnection": "No connection.",
   "app.noRepository": "No public repository is entered yet.",
   "local.browserFailed": "The browser cannot be opened: {error}",
@@ -65,5 +65,7 @@
   "board.stopAll": "Stop all",
   "board.noGroup": "This group does not exist any more.",
   "board.newGroup": "New group",
-  "board.tooManyGroups": "At most {max} groups."
+  "board.tooManyGroups": "At most {max} groups.",
+  "engine.nameLength": "The name must have 2 to 32 characters.",
+  "engine.botNotRunning": "The local bot is not running."
 }

@@ -424,6 +424,25 @@ impl Engine {
         }
     }
 
+    /// Den Namen des lokalen Bots bei Discord ändern. Die Antwort kommt später als Ereignis des Bots.
+    pub fn rename_bot(&mut self, name: &str) -> Result<(), String> {
+        let name = name.trim();
+        if !(2..=32).contains(&name.chars().count()) {
+            return Err(relay_core::i18n::t("engine.nameLength"));
+        }
+        if self.settings.mode != Mode::Local || self.local.state != "running" {
+            return Err(relay_core::i18n::t("engine.botNotRunning"));
+        }
+        if self.local.renaming {
+            return Ok(());
+        }
+        let sidecar = self.sidecar.as_mut().ok_or_else(|| relay_core::i18n::t("engine.botNotRunning"))?;
+        sidecar.send(&serde_json::json!({ "cmd": "rename", "name": name }))?;
+        self.local.renaming = true;
+        self.link.lock().unwrap().message.clear();
+        Ok(())
+    }
+
     fn start_local(&mut self) -> Result<(), String> {
         let data = self.file.0.with_file_name("bot");
         self.sidecar = Some(local::spawn(&self.settings.local_owner_id, data)?);
@@ -466,11 +485,20 @@ impl Engine {
                         bot,
                         invite,
                         servers,
+                        renaming: false,
                     };
                     let url = format!("ws://127.0.0.1:{port}/relay");
                     self.open(url, Credential::Code(code), false);
                 }
                 LocalEvent::Servers { servers } => self.local.servers = servers,
+                LocalEvent::Renamed { bot } => {
+                    self.local.bot = bot;
+                    self.local.renaming = false;
+                }
+                LocalEvent::RenameFailed { message, .. } => {
+                    self.local.renaming = false;
+                    self.link.lock().unwrap().message = message;
+                }
                 LocalEvent::Error { message, .. } => self.local_failed(message),
                 LocalEvent::Exited => {
                     self.disconnect();

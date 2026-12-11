@@ -2,6 +2,8 @@ import { ArrowLeft, Check, Copy, ExternalLink, Pipette } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { About } from "@/components/about";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { noLocalBot } from "@/components/pairing";
 import { LANGUAGES, t, tn, useLanguage, type Key } from "@/i18n";
@@ -31,6 +33,7 @@ function Appearance() {
   const { view, setView } = useView();
   const { setting, choose } = useLanguage();
   const own = accent !== null && !PRESETS.some((p) => p.hex === accent);
+  const languages = [{ value: "auto", label: t("settings.languageAuto") }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.name }))];
   return (
     <div className="space-y-5">
       {/* beide nebeneinander, damit alles in das feste Fenster passt */}
@@ -53,12 +56,12 @@ function Appearance() {
       </Group>
       </div>
       <Group label={t("settings.language")}>
-        <div role="radiogroup" aria-label={t("settings.languageLabel")} className="flex flex-wrap overflow-hidden rounded-sm border font-mono text-xs">
-          {[{ code: "auto", name: t("settings.languageAuto") }, ...LANGUAGES].map((l) => (
-            <button key={l.code} type="button" role="radio" aria-checked={setting === l.code} onClick={() => choose(l.code)}
-              className={cn("cursor-pointer px-3 py-1.5", setting === l.code ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{l.name}</button>
-          ))}
-        </div>
+        <Select items={languages} value={setting} onValueChange={(code) => code && choose(code)}>
+          <SelectTrigger id="language" aria-label={t("settings.languageLabel")} className="w-full font-mono text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent alignItemWithTrigger={false} className="max-h-60">
+            {languages.map((l) => <SelectItem key={l.value} value={l.value} className="font-mono text-xs">{l.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </Group>
       <Group label={t("settings.accent")} aside={accent === null ? t("settings.purpleDefault") : accentName(accent)}>
         <div role="radiogroup" aria-label={t("settings.accentLabel")} className="flex flex-wrap items-center gap-3">
@@ -97,7 +100,25 @@ function Confirm({ id, label, question, onConfirm }: { id: string; label: string
   );
 }
 
-function LocalConnection({ bot, onRestart, onStop, onInvite, onRemove }: { bot: LocalBot; onRestart: () => void; onStop: () => void; onInvite: () => void; onRemove: () => void }) {
+/** Der Name, den Discord für den Bot zeigt. Gespeichert wird er bei Discord; die Antwort kommt vom Bot. */
+function BotName({ bot, onRename }: { bot: LocalBot; onRename: (name: string) => void }) {
+  // ohne die alte Kennung („name#1234“)
+  const current = bot.bot.replace(/#\d{1,4}$/, "");
+  const [name, setName] = useState(current);
+  useEffect(() => { setName(current); }, [current]);
+  const changed = name.trim() !== current && name.trim().length >= 2;
+  return (
+    <Group label={t("local.name")}>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (changed && !bot.renaming) onRename(name.trim()); }}>
+        <Input id="bot-name" value={name} maxLength={32} aria-label={t("local.name")} className="min-w-0 flex-1 font-mono text-xs" onChange={(e) => setName(e.target.value)} />
+        <Button id="rename-bot" type="submit" variant="outline" className="font-mono text-xs" disabled={!changed || bot.renaming}>{bot.renaming ? t("local.nameBusy") : t("local.nameSave")}</Button>
+      </form>
+      <p className="text-[11px] text-muted-foreground">{t("local.nameHint")}</p>
+    </Group>
+  );
+}
+
+function LocalConnection({ bot, onRestart, onStop, onInvite, onRename, onRemove }: { bot: LocalBot; onRestart: () => void; onStop: () => void; onInvite: () => void; onRename: (name: string) => void; onRemove: () => void }) {
   const [copied, setCopied] = useState(false);
   // der Haken verschwindet von selbst wieder
   useEffect(() => {
@@ -121,6 +142,7 @@ function LocalConnection({ bot, onRestart, onStop, onInvite, onRemove }: { bot: 
           </div>
         )}
       </Group>
+      {bot.state === "running" && <BotName bot={bot} onRename={onRename} />}
       <div className="flex gap-2">
         <Button id="restart" variant="outline" className="flex-1 font-mono text-xs" onClick={onRestart}>{on ? t("local.restart") : t("local.start")}</Button>
         {on && <Button id="stop-bot" variant="outline" className="flex-1 font-mono text-xs" onClick={onStop}>{t("local.stop")}</Button>}
@@ -159,10 +181,10 @@ function Connection({ serverUrl, onUnpair }: { serverUrl: string; onUnpair: () =
   );
 }
 
-type Props = { about?: AboutInfo; onRepository: () => void; localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onStop: () => void; onInvite: () => void; onUnpair: () => void; onDone: () => void };
+type Props = { about?: AboutInfo; onRepository: () => void; localAvailable: boolean; paired: boolean; mode: Mode; onSwitch: (mode: Mode) => void; serverUrl: string; localBot: LocalBot | null; onRestart: () => void; onStop: () => void; onInvite: () => void; onRename: (name: string) => void; onUnpair: () => void; onDone: () => void };
 
 /** `localBot`: gesetzt, wenn die App ihren eigenen Bot benutzt. */
-export function Settings({ about, onRepository, localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onStop, onInvite, onUnpair, onDone }: Props) {
+export function Settings({ about, onRepository, localAvailable, paired, mode, onSwitch, serverUrl, localBot, onRestart, onStop, onInvite, onRename, onUnpair, onDone }: Props) {
   return (
     <Tabs defaultValue="appearance" className="gap-0">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -183,7 +205,7 @@ export function Settings({ about, onRepository, localAvailable, paired, mode, on
               <p id="not-set-up" className="text-xs text-muted-foreground">{mode === "local" ? t("conn.notSetUpLocal") : t("conn.notSetUpRemote")}</p>
               <Button id="set-up" className="w-full font-mono text-xs" onClick={onDone}>{t("conn.setUp")}</Button>
             </>
-          ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onStop={onStop} onInvite={onInvite} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
+          ) : localBot ? <LocalConnection bot={localBot} onRestart={onRestart} onStop={onStop} onInvite={onInvite} onRename={onRename} onRemove={onUnpair} /> : <Connection serverUrl={serverUrl} onUnpair={onUnpair} />}
         </div>
       </TabsContent>
     </Tabs>

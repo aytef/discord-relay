@@ -3,6 +3,7 @@
 package local
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -31,6 +32,25 @@ type Ready struct {
 type Servers struct {
 	Event   string `json:"event"`
 	Servers int    `json:"servers"`
+}
+
+// Renamed: der Bot heißt jetzt so (Antwort auf den Befehl "rename").
+type Renamed struct {
+	Event string `json:"event"`
+	Bot   string `json:"bot"`
+}
+
+// RenameFailed: Discord hat den Namen nicht angenommen. Code ist "length", "rate" oder "rejected".
+type RenameFailed struct {
+	Event   string `json:"event"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// Command ist eine Zeile der App an den Bot (Standardeingabe, ein JSON-Objekt je Zeile).
+type Command struct {
+	Cmd  string `json:"cmd"`
+	Name string `json:"name"`
 }
 
 // Error: der Start ist gescheitert. Code ist "config", "token", "network" oder "unknown".
@@ -82,8 +102,22 @@ func TokenRejected() Error {
 // WatchParent ruft gone auf, sobald die Eingabe endet: die App ist beendet oder abgestürzt, ihr Ende der Leitung ist zu.
 // So bleibt auf keinem Betriebssystem ein verwaister Bot zurück.
 func WatchParent(input io.Reader, gone func()) {
+	Listen(input, nil, gone)
+}
+
+// Listen liest Befehle der App Zeile für Zeile und ruft für jeden gültigen handle auf (nil: nur zuhören); Zeilen, die kein
+// Befehl sind, werden übergangen. Wie WatchParent ruft es gone auf, sobald die Eingabe endet.
+func Listen(input io.Reader, handle func(Command), gone func()) {
 	go func() {
-		io.Copy(io.Discard, input) // endet bei Dateiende und bei Fehlern
+		scanner := bufio.NewScanner(input)
+		scanner.Buffer(make([]byte, 0, 4096), 16*1024)
+		for scanner.Scan() { // endet bei Dateiende und bei Fehlern (auch zu langen Zeilen)
+			var c Command
+			if handle != nil && json.Unmarshal(scanner.Bytes(), &c) == nil && c.Cmd != "" {
+				handle(c)
+			}
+		}
+		io.Copy(io.Discard, input) // nach einem Fehler der Zeilenleser weiter abholen, bis die Leitung wirklich zu ist
 		gone()
 	}()
 }

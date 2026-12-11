@@ -16,7 +16,7 @@ export const invoke = <T = void>(command: string, args?: Record<string, unknown>
 export type Selection = { kind: "app"; name: string; pid: number } | { kind: "allExceptDiscord" } | { kind: "all" };
 export type AudioApp = { name: string; pid: number; playing: boolean };
 /** Der mitgelieferte Bot. */
-export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; message: string; bot: string; invite: string; servers: number };
+export type LocalBot = { state: "stopped" | "starting" | "running" | "error"; message: string; bot: string; invite: string; servers: number; renaming: boolean };
 export type Mode = "remote" | "local";
 export type About = { version: string; repository: string };
 export type Snapshot = {
