@@ -341,6 +341,11 @@ Capture and "muted here" use Core Audio process taps, which can mute the origina
 Many music and video services do not allow their content to be forwarded to others in their terms. Check that and Discord's rules
 before you share content that is not yours.
 
+- Everyone is responsible for the content they stream. The app and the bot only pass on the audio you choose; the author does not provide, host, store or check any of it.
+- The author expressly distances themselves from using discord-audio-relay to play copyrighted material without the rights holder's permission. Do not use it for that.
+- Follow the laws that apply to you, the terms of the services whose audio you play, and Discord's Terms of Service and Community Guidelines.
+- The software is provided as is, without warranty (MIT license). This notice is not legal advice.
+
 ## Development and tests
 
     cd bot && go vet ./... && go test -race ./...
