@@ -208,5 +208,6 @@
   "board.remotePort": "port",
   "board.remoteAddress": "öffentliche adresse",
   "board.remoteAddressHint": "Optional. Machst du den Server über einen Reverse Proxy oder ein VPN mit HTTPS erreichbar, trage diese Adresse hier ein: der QR-Code zeigt dann darauf.",
-  "board.remoteNote": "Das Handy kann Sounds abspielen und stoppen und sieht Namen und Gruppen, sonst nichts. Die Verbindung ist nicht verschlüsselt (schlichtes HTTP): nutze sie nur in einem Netz, dem du vertraust, oder schalte dein eigenes HTTPS davor. Windows fragt einmal, ob die App durch die Firewall darf."
+  "board.remoteNote": "Das Handy kann Sounds abspielen und stoppen und sieht Namen und Gruppen, sonst nichts. Die Verbindung ist nicht verschlüsselt (schlichtes HTTP): nutze sie nur in einem Netz, dem du vertraust, oder schalte dein eigenes HTTPS davor. Windows fragt einmal, ob die App durch die Firewall darf.",
+  "board.remoteAdvanced": "erweitert"
 }

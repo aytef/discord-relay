@@ -208,5 +208,6 @@
   "board.remotePort": "port",
   "board.remoteAddress": "public address",
   "board.remoteAddressHint": "Optional. If you make the server reachable through a reverse proxy or VPN with HTTPS, enter that address here: the QR code then points to it.",
-  "board.remoteNote": "The phone can play sounds and stop them, and sees names and groups; nothing else. The connection is not encrypted (plain HTTP): use it only in a network you trust, or put your own HTTPS in front. Windows may ask once to allow the app in the firewall."
+  "board.remoteNote": "The phone can play sounds and stop them, and sees names and groups; nothing else. The connection is not encrypted (plain HTTP): use it only in a network you trust, or put your own HTTPS in front. Windows may ask once to allow the app in the firewall.",
+  "board.remoteAdvanced": "advanced"
 }

@@ -9,6 +9,7 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { t, useLanguage } from "@/i18n";
 import { pickSounds, useBoard, useFileDrop, useTauriEvent, type Group, type PrefsPatch } from "@/lib/board";
 import type { Drop } from "@/lib/drop";
+import { useFitHeight } from "@/lib/fit";
 import { invoke } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,9 @@ export function BoardView() {
   const [editing, setEditing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [remoteOpen, setRemoteOpen] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null), remotePanel = useRef<HTMLDivElement>(null);
+  // der Handy-Zugang braucht Platz für den QR-Code: das Fenster wächst, solange er offen ist
+  useFitHeight(remoteOpen, remotePanel, body);
 
   const say = useCallback((text: string, type: "error" | "warning" = "error") => { toast.add({ id: "board", type, description: text, timeout: 6000 }); }, []);
   const run = useCallback((command: string, args?: Record<string, unknown>) => { call(command, args).catch((e) => say(String(e), "warning")); }, [call, say]);
@@ -69,8 +72,8 @@ export function BoardView() {
       <DragProvider sounds={sounds} groups={state.groups} scroller={body} onDrop={drop}>
         <div ref={body} className="board-body relative min-h-0 flex-1 overflow-y-auto">
           {remoteOpen ? (
-            <RemotePanel remote={state.remote} onBack={() => setRemoteOpen(false)}
-              onSet={(enabled, port, publicUrl) => call("board_remote_set", { enabled, port, publicUrl })} onNewCode={() => call("board_remote_code")} />
+            <div ref={remotePanel}><RemotePanel remote={state.remote} onBack={() => setRemoteOpen(false)}
+              onSet={(enabled, port, publicUrl) => call("board_remote_set", { enabled, port, publicUrl })} onNewCode={() => call("board_remote_code")} /></div>
           ) : sound ? (
             <SoundEditor key={sound.id} sound={sound} groups={state.groups} index={sounds.filter((s) => s.group === sound.group).indexOf(sound)} count={sounds.filter((s) => s.group === sound.group).length} error={state.shortcutErrors[sound.id]}
               onSave={async (name, shortcut, volume) => { await call("board_update", { id: sound.id, name, shortcut, volume }); setEditing(null); }}

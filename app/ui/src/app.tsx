@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OrbView } from "@/components/orb-view";
 import { Player } from "@/components/player";
 import { Pairing } from "@/components/pairing";
@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/toast";
 import { useMessageToast } from "@/lib/messages";
 import { useLanguage, resolveLanguage, t } from "@/i18n";
 import { invoke, useRelay, type AudioApp, type Snapshot } from "@/lib/relay";
+import { useFitHeight } from "@/lib/fit";
 import { useApplyTheme } from "@/lib/theme";
 import { useView } from "@/lib/view";
 
@@ -22,6 +23,9 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const paired = state?.paired ?? false;
   const { view, setView } = useView();
+  // die Einstellungen sind höher als der Player: das Fenster wächst mit ihrem Inhalt und geht danach auf seine Größe zurück
+  const scroller = useRef<HTMLDivElement>(null), settingsPanel = useRef<HTMLDivElement>(null);
+  useFitHeight(settingsOpen, settingsPanel, scroller);
 
   // tell the Rust side (tray menu, error messages, the own bot) which language is in use
   useEffect(() => { void invoke("set_language", { setting, resolved: resolveLanguage(setting) }).catch(console.error); }, [setting, language]);
@@ -44,9 +48,9 @@ export function App() {
     <div className="flex h-full flex-col">
       <TitleBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} onBoard={() => void call("board_open")}
         orb={paired ? { on: view === "orb" && !settingsOpen, toggle: () => { setView(settingsOpen || view !== "orb" ? "orb" : "player"); setSettingsOpen(false); } } : undefined} />
-      <div className="content min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="content min-h-0 flex-1 overflow-y-auto">
         {settingsOpen ? (
-          <div className="page-enter">
+          <div ref={settingsPanel} className="page-enter">
             <Settings about={state?.about} onRepository={() => void call("open_repository")} localAvailable={state?.localAvailable ?? true} paired={paired} mode={state?.settings.mode ?? "remote"} onSwitch={(mode) => void call("set_mode", { mode })} serverUrl={state?.settings.serverUrl ?? ""} onDone={() => setSettingsOpen(false)}
               localBot={state?.settings.mode === "local" ? state.local : null} onRestart={() => void call("restart_local")} onStop={() => void call("stop_local")} onInvite={() => void call("open_invite")} onRename={(name) => void call("rename_bot", { name })}
               onUnpair={() => void call("unpair").then((ok) => ok && setSettingsOpen(false))} />

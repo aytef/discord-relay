@@ -253,6 +253,43 @@ mod ui {
         crate::soundboard::open(&app, &board)
     }
 
+    /// Merkt sich, welche Fenster gerade auf ihren Inhalt angepasst sind und wie hoch sie vorher waren (logische Pixel).
+    #[derive(Default)]
+    pub struct Fit(Mutex<std::collections::HashMap<String, f64>>);
+
+    /// Das Fenster auf die Höhe `height` des Inhalts bringen (nicht kleiner als 260, nicht höher als 90 % des Bildschirms), die Breite bleibt.
+    /// Beim ersten Mal wird die bisherige Höhe gemerkt, `window_fit_end` stellt sie wieder her. Ragt das Fenster danach unten aus
+    /// dem Bildschirm, wird es hochgeschoben.
+    #[tauri::command]
+    fn window_fit(window: tauri::WebviewWindow, fit: State<Fit>, height: f64) {
+        use tauri::{LogicalSize, PhysicalPosition};
+        let Ok(scale) = window.scale_factor() else { return };
+        let Ok(inner) = window.inner_size() else { return };
+        let inner = inner.to_logical::<f64>(scale);
+        fit.0.lock().unwrap().entry(window.label().to_string()).or_insert(inner.height);
+        let limit = window.current_monitor().ok().flatten().map(|m| m.size().height as f64 / m.scale_factor() * 0.9).unwrap_or(900.0);
+        let target = height.clamp(260.0, limit.max(260.0)).round();
+        if (target - inner.height).abs() < 1.0 {
+            return;
+        }
+        let _ = window.set_size(LogicalSize::new(inner.width, target));
+        if let (Ok(Some(monitor)), Ok(position), Ok(outer)) = (window.current_monitor(), window.outer_position(), window.outer_size()) {
+            let bottom = monitor.position().y + monitor.size().height as i32;
+            let overflow = position.y + outer.height as i32 - bottom;
+            if overflow > 0 {
+                let y = (position.y - overflow).max(monitor.position().y);
+                let _ = window.set_position(PhysicalPosition::new(position.x, y));
+            }
+        }
+    }
+    #[tauri::command]
+    fn window_fit_end(window: tauri::WebviewWindow, fit: State<Fit>) {
+        use tauri::LogicalSize;
+        let before = fit.0.lock().unwrap().remove(window.label());
+        let (Some(height), Ok(scale), Ok(inner)) = (before, window.scale_factor(), window.inner_size()) else { return };
+        let _ = window.set_size(LogicalSize::new(inner.to_logical::<f64>(scale).width, height));
+    }
+
     #[tauri::command]
     fn window_minimize(window: tauri::WebviewWindow) {
         let _ = window.minimize();
@@ -283,6 +320,8 @@ mod ui {
                     if let Some(board) = window.app_handle().try_state::<Arc<Soundboard>>() {
                         match event {
                             tauri::WindowEvent::Moved(p) => board.remember_position(p.x, p.y),
+                            // solange das Fenster auf seinen Inhalt angepasst ist, ist seine Höhe nicht die, die der Benutzer gewählt hat
+                            tauri::WindowEvent::Resized(_) if window.app_handle().try_state::<Fit>().is_some_and(|fit| fit.0.lock().unwrap().contains_key(window.label())) => {}
                             tauri::WindowEvent::Resized(s) => {
                                 let scale = window.scale_factor().unwrap_or(1.0);
                                 let logical = s.to_logical::<f64>(scale);
@@ -304,6 +343,7 @@ mod ui {
                 let mut engine = Engine::new(file);
                 // eingerichtet: gleich verbinden bzw. den eigenen Bot starten (gesendet wird erst nach „Start“)
                 engine.launch();
+                app.manage(Fit::default());
                 let (mixer, switch) = engine.board_link();
                 app.manage(Mutex::new(engine));
                 let board = Soundboard::load(&app.path().app_config_dir()?, mixer, switch, crate::soundboard::shortcut_id());
@@ -353,6 +393,8 @@ mod ui {
                 board_group_move,
                 board_prefs,
                 board_open,
+                window_fit,
+                window_fit_end,
                 window_minimize,
                 window_close
             ])

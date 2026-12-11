@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Copy, RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Copy, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,7 +71,11 @@ export function RemotePanel({ remote, onSet, onNewCode, onBack }: {
         </>
       )}
 
-      <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (valid && dirty) apply(remote.enabled); }}>
+      <details className="group/adv rounded-sm border" open={!!remote.publicUrl || !!remote.error}>
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 px-2 py-1.5 font-mono text-xs text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3 transition-transform group-open/adv:rotate-90" />[{t("board.remoteAdvanced")}]
+        </summary>
+      <form className="space-y-2 border-t p-2" onSubmit={(e) => { e.preventDefault(); if (valid && dirty) apply(remote.enabled); }}>
         <div className="space-y-1">
           <label htmlFor="remote-port" className={label}>[{t("board.remotePort")}]</label>
           <Input id="remote-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))} aria-invalid={!valid} className="font-mono text-xs" />
@@ -83,6 +87,7 @@ export function RemotePanel({ remote, onSet, onNewCode, onBack }: {
         </div>
         <Button type="submit" size="sm" className="font-mono text-xs" disabled={!valid || !dirty}>{t("board.save")}</Button>
       </form>
+      </details>
       <p className="text-[11px] text-muted-foreground">{t("board.remoteNote")}</p>
     </div>
   );
