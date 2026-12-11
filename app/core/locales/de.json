@@ -62,5 +62,8 @@
   "board.saveFailed": "Das Soundboard lässt sich nicht speichern: {error}",
   "board.copyFailed": "Die Datei lässt sich nicht kopieren: {error}",
   "board.windowFailed": "Das Soundboard-Fenster lässt sich nicht öffnen: {error}",
-  "board.stopAll": "Alle stoppen"
+  "board.stopAll": "Alle stoppen",
+  "board.noGroup": "Diese Gruppe gibt es nicht mehr.",
+  "board.newGroup": "Neue Gruppe",
+  "board.tooManyGroups": "Höchstens {max} Gruppen."
 }

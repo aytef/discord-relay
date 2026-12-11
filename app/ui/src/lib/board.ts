@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@/lib/relay";
 
-export type Sound = { id: string; name: string; file: string; shortcut: string; volume: number; seconds: number };
+export type Sound = { id: string; name: string; file: string; shortcut: string; volume: number; seconds: number; /** id of the group; empty: no group */ group: string };
+export type Group = { id: string; name: string; collapsed: boolean };
 export type Prefs = { opacity: number; volume: number; pinned: boolean; locked: boolean; stopShortcut: string };
 export type BoardState = {
   sounds: Sound[];
+  groups: Group[];
   prefs: Prefs;
   playing: { id: string; progress: number }[];
   streaming: boolean;

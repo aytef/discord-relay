@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && bun scripts/check-locales.ts && vite build"
+    "build": "tsc --noEmit && bun scripts/check-locales.ts && bun scripts/drop.test.ts && vite build"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

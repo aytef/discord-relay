@@ -185,3 +185,5 @@ html.board, html.board body, html.board #root { background: transparent; }
 .board-root { text-shadow: 0 0 4px color-mix(in oklab, var(--background) 80%, transparent), 0 0 1px color-mix(in oklab, var(--background) 80%, transparent); }
 .board-root svg { filter: drop-shadow(0 0 2px color-mix(in oklab, var(--background) 80%, transparent)); }
 .board-root .bg-card { background-color: color-mix(in oklab, var(--card) max(calc(var(--board-alpha, 0.85) * 100%), 55%), transparent); }
+/* Während des Ziehens: überall der Greif-Zeiger, nichts wird markiert */
+body.board-dragging, body.board-dragging * { cursor: grabbing !important; user-select: none; }

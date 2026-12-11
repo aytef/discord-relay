@@ -1,11 +1,13 @@
-import { LockKeyhole, LockKeyholeOpen, Pin, PinOff, Play, Plus, Square, VolumeOff, X } from "lucide-react";
-import { useCallback, useState, type CSSProperties } from "react";
+import { FolderPlus, LockKeyhole, LockKeyholeOpen, Pin, PinOff, Play, Plus, Square, VolumeOff, X } from "lucide-react";
+import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { DragProvider } from "@/components/board/drag";
+import { Library } from "@/components/board/library";
 import { BoardSettings } from "@/components/board/board-settings";
-import { SoundCard } from "@/components/board/sound-card";
 import { SoundEditor } from "@/components/board/sound-editor";
 import { Toaster, toast } from "@/components/ui/toast";
 import { t, useLanguage } from "@/i18n";
-import { pickSounds, useBoard, useFileDrop, useTauriEvent, type PrefsPatch } from "@/lib/board";
+import { pickSounds, useBoard, useFileDrop, useTauriEvent, type Group, type PrefsPatch } from "@/lib/board";
+import type { Drop } from "@/lib/drop";
 import { invoke } from "@/lib/relay";
 import { useApplyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,8 @@ export function BoardView() {
   useLanguage(); // zeichnet bei einem Sprachwechsel neu
   const { state, call } = useBoard();
   const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const body = useRef<HTMLDivElement>(null);
 
   const say = useCallback((text: string, type: "error" | "warning" = "error") => { toast.add({ id: "board", type, description: text, timeout: 6000 }); }, []);
   const run = useCallback((command: string, args?: Record<string, unknown>) => { call(command, args).catch((e) => say(String(e), "warning")); }, [call, say]);
@@ -32,6 +36,8 @@ export function BoardView() {
   }, [call, say]);
   const dragging = useFileDrop(add);
   const choose = () => void pickSounds(t("board.addTitle"), t("board.audioFiles")).then((paths) => (paths.length ? add(paths) : undefined), (e) => say(String(e)));
+  const addGroup = () => void call<Group>("board_group_add", { name: "" }).then((g) => setRenaming(g.id), (e) => say(String(e)));
+  const drop = (d: Drop) => run(d.kind === "sound" ? "board_move_sound" : "board_group_move", d.kind === "sound" ? { id: d.id, group: d.group, before: d.before } : { id: d.id, before: d.before });
   const prefs = (patch: PrefsPatch) => void call("board_prefs", { patch }).catch((e) => say(String(e)));
 
   if (!state) return <div className="board-root h-full" />;
@@ -50,6 +56,7 @@ export function BoardView() {
           aria-label={streaming ? t("board.stopStream") : t("board.startStream")} title={streaming ? t("board.stopStream") : t("board.startStream")}
           onClick={() => run(streaming ? "stop" : "start")}>{streaming ? <Square className="size-3.5" /> : <Play className="size-3.5" />}</button>
         <button type="button" id="board-add" className={bar} aria-label={t("board.add")} title={t("board.add")} onClick={choose}><Plus className="size-3.5" /></button>
+        <button type="button" id="board-add-group" className={bar} aria-label={t("board.addGroup")} title={t("board.addGroup")} onClick={addGroup}><FolderPlus className="size-3.5" /></button>
         <button type="button" id="board-stop-all" className={bar} aria-label={t("board.stopAll")} title={t("board.stopAll")} disabled={!state.playing.length} onClick={() => run("board_stop_all")}><VolumeOff className="size-3.5" /></button>
         <BoardSettings prefs={p} error={state.shortcutErrors.stop} onChange={prefs} className="shrink-0" />
         <button type="button" id="board-pin" className={cn(bar, p.pinned && "text-primary")} aria-pressed={p.pinned} aria-label={t("board.pin")} title={p.pinned ? t("board.unpin") : t("board.pin")}
@@ -59,30 +66,28 @@ export function BoardView() {
         <button type="button" id="board-close" className={cn(bar, "hover:bg-destructive hover:text-white")} aria-label={t("title.close")} title={t("title.close")} onClick={() => void invoke("window_close")}><X className="size-3.5" /></button>
       </header>
 
-      <div className="board-body relative min-h-0 flex-1 overflow-y-auto">
-        {sound ? (
-          <SoundEditor key={sound.id} sound={sound} index={sounds.indexOf(sound)} count={sounds.length} error={state.shortcutErrors[sound.id]}
-            onSave={async (name, shortcut, volume) => { await call("board_update", { id: sound.id, name, shortcut, volume }); setEditing(null); }}
-            onRemove={() => { setEditing(null); run("board_remove", { id: sound.id }); }}
-            onShift={(delta) => run("board_shift", { id: sound.id, delta })} onCancel={() => setEditing(null)} />
-        ) : sounds.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-            <p className="font-mono text-xs text-muted-foreground">{t("board.empty")}</p>
-            <button type="button" onClick={choose} className="cursor-pointer rounded-sm border px-3 py-1.5 font-mono text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">{t("board.add")}</button>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 p-1.5">
-              {sounds.map((s) => (
-                <SoundCard key={s.id} sound={s} ready={streaming} error={state.shortcutErrors[s.id]} progress={state.playing.find((x) => x.id === s.id)?.progress ?? null}
-                  onPlay={() => run("board_play", { id: s.id })} onEdit={() => setEditing(s.id)} />
-              ))}
+      <DragProvider sounds={sounds} groups={state.groups} scroller={body} onDrop={drop}>
+        <div ref={body} className="board-body relative min-h-0 flex-1 overflow-y-auto">
+          {sound ? (
+            <SoundEditor key={sound.id} sound={sound} groups={state.groups} index={sounds.filter((s) => s.group === sound.group).indexOf(sound)} count={sounds.filter((s) => s.group === sound.group).length} error={state.shortcutErrors[sound.id]}
+              onSave={async (name, shortcut, volume) => { await call("board_update", { id: sound.id, name, shortcut, volume }); setEditing(null); }}
+              onRemove={() => { setEditing(null); run("board_remove", { id: sound.id }); }}
+              onMove={(group) => run("board_move_sound", { id: sound.id, group, before: null })}
+              onShift={(delta) => run("board_shift", { id: sound.id, delta })} onCancel={() => setEditing(null)} />
+          ) : sounds.length === 0 && state.groups.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+              <p className="font-mono text-xs text-muted-foreground">{t("board.empty")}</p>
+              <button type="button" onClick={choose} className="cursor-pointer rounded-sm border px-3 py-1.5 font-mono text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">{t("board.add")}</button>
             </div>
-            {!streaming && <p className="px-2 pb-2 text-center font-mono text-[11px] text-muted-foreground">{t("board.notStreaming")}</p>}
-          </>
-        )}
+          ) : (
+            <Library state={state} renaming={renaming} onPlay={(id) => run("board_play", { id })} onEdit={setEditing}
+              onToggle={(id, collapsed) => run("board_group_collapse", { id, collapsed })} onRename={setRenaming}
+              onRenamed={(id, name) => { setRenaming(null); if (name !== null && name.trim()) run("board_group_rename", { id, name }); }}
+              onRemoveGroup={(id) => run("board_group_remove", { id })} />
+          )}
         {dragging && <div className="pointer-events-none absolute inset-1 flex items-center justify-center rounded-sm border-2 border-dashed border-primary bg-background/80 font-mono text-xs text-primary">{t("board.drop")}</div>}
-      </div>
+        </div>
+      </DragProvider>
       <Toaster />
     </div>
   );

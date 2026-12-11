@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 const MAX_SOUNDS: usize = 60;
 const MAX_NAME: usize = 40;
+const MAX_GROUPS: usize = 30;
 
 /// Kennung eines Tastenkürzels, gleich für gleichbedeutende Schreibweisen; `None`: kein gültiges Kürzel.
 pub type ShortcutId = Arc<dyn Fn(&str) -> Option<u64> + Send + Sync>;
@@ -29,6 +30,20 @@ pub struct Sound {
     /// 1.0 = unverändert
     pub volume: f32,
     pub seconds: f32,
+    /// ID der Gruppe (Ordner); leer: liegt oben, ohne Gruppe
+    #[serde(default)]
+    pub group: String,
+}
+
+/// Ein Ordner für Klänge. Die Reihenfolge der Klänge in der Liste bestimmt die Reihenfolge innerhalb der Gruppe.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    /// zugeklappt
+    #[serde(default)]
+    pub collapsed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,6 +86,7 @@ impl Default for Prefs {
 #[serde(default)]
 struct Data {
     sounds: Vec<Sound>,
+    groups: Vec<Group>,
     prefs: Prefs,
 }
 
@@ -79,6 +95,7 @@ struct Data {
 #[serde(rename_all = "camelCase")]
 pub struct BoardState {
     sounds: Vec<Sound>,
+    groups: Vec<Group>,
     prefs: Prefs,
     playing: Vec<PlayingInfo>,
     streaming: bool,
@@ -169,6 +186,7 @@ impl Store {
         let data = self.data.lock().unwrap().clone();
         BoardState {
             sounds: data.sounds,
+            groups: data.groups,
             prefs: data.prefs,
             playing: self.board.playing().into_iter().map(|Playing { id, progress }| PlayingInfo { id, progress }).collect(),
             streaming: self.switch.running(),
@@ -240,7 +258,7 @@ impl Store {
             .chars()
             .take(MAX_NAME)
             .collect();
-        let sound = Sound { id: id.clone(), name, file: file.clone(), shortcut: String::new(), volume: 1.0, seconds: clip.seconds() };
+        let sound = Sound { id: id.clone(), name, file: file.clone(), shortcut: String::new(), volume: 1.0, seconds: clip.seconds(), group: String::new() };
         let mut data = self.data.lock().unwrap();
         data.sounds.push(sound.clone());
         if let Err(e) = self.save(&data) {
@@ -291,15 +309,102 @@ impl Store {
         result
     }
 
-    /// Einen Platz nach vorn (`delta` < 0) oder hinten verschieben.
+    /// Einen Platz nach vorn (`delta` < 0) oder hinten verschieben, innerhalb der eigenen Gruppe.
     pub fn shift(&self, id: &str, delta: i32) -> Result<(), String> {
         let mut data = self.data.lock().unwrap();
         let Some(at) = data.sounds.iter().position(|s| s.id == id) else {
             return Ok(());
         };
-        let to = (at as i64 + delta as i64).clamp(0, data.sounds.len() as i64 - 1) as usize;
-        let sound = data.sounds.remove(at);
-        data.sounds.insert(to, sound);
+        let group = data.sounds[at].group.clone();
+        // die Plätze (in der Gesamtliste) der Klänge dieser Gruppe
+        let slots: Vec<usize> = data.sounds.iter().enumerate().filter(|(_, s)| s.group == group).map(|(i, _)| i).collect();
+        let index = slots.iter().position(|&i| i == at).unwrap_or(0);
+        let to = (index as i64 + delta as i64).clamp(0, slots.len() as i64 - 1) as usize;
+        if to != index {
+            let sound = data.sounds.remove(at);
+            let target = slots[to];
+            data.sounds.insert(target, sound);
+        }
+        self.save(&data)
+    }
+
+    /// Einen Klang in eine Gruppe ("" = oben, ohne Gruppe) verschieben, vor den Klang `before` oder ans Ende.
+    pub fn move_sound(&self, id: &str, group: &str, before: Option<&str>) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        if !group.is_empty() && !data.groups.iter().any(|g| g.id == group) {
+            return Err(t("board.noGroup"));
+        }
+        let Some(at) = data.sounds.iter().position(|s| s.id == id) else {
+            return Ok(());
+        };
+        let mut sound = data.sounds.remove(at);
+        sound.group = group.to_string();
+        let position = before
+            .filter(|b| *b != id)
+            .and_then(|b| data.sounds.iter().position(|s| s.id == b && s.group == group))
+            // ans Ende der Gruppe: hinter ihren letzten Klang, sonst ans Ende der Liste
+            .or_else(|| data.sounds.iter().rposition(|s| s.group == group).map(|i| i + 1))
+            .unwrap_or(data.sounds.len());
+        data.sounds.insert(position, sound);
+        self.save(&data)
+    }
+
+    pub fn add_group(&self, name: &str) -> Result<Group, String> {
+        let mut data = self.data.lock().unwrap();
+        if data.groups.len() >= MAX_GROUPS {
+            return Err(tf("board.tooManyGroups", &[("max", &MAX_GROUPS.to_string())]));
+        }
+        let name: String = name.trim().chars().take(MAX_NAME).collect();
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let group = Group {
+            id: format!("g{:x}{:x}", nanos, self.counter.fetch_add(1, Ordering::Relaxed)),
+            name: if name.is_empty() { t("board.newGroup") } else { name },
+            collapsed: false,
+        };
+        data.groups.push(group.clone());
+        if let Err(e) = self.save(&data) {
+            data.groups.pop();
+            return Err(e);
+        }
+        Ok(group)
+    }
+
+    pub fn rename_group(&self, id: &str, name: &str) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        let name: String = name.trim().chars().take(MAX_NAME).collect();
+        let group = data.groups.iter_mut().find(|g| g.id == id).ok_or_else(|| t("board.noGroup"))?;
+        if !name.is_empty() {
+            group.name = name;
+        }
+        self.save(&data)
+    }
+
+    pub fn set_collapsed(&self, id: &str, collapsed: bool) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        let group = data.groups.iter_mut().find(|g| g.id == id).ok_or_else(|| t("board.noGroup"))?;
+        group.collapsed = collapsed;
+        self.save(&data)
+    }
+
+    /// Die Gruppe fällt weg, ihre Klänge bleiben (oben, ohne Gruppe).
+    pub fn remove_group(&self, id: &str) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        data.groups.retain(|g| g.id != id);
+        for s in data.sounds.iter_mut().filter(|s| s.group == id) {
+            s.group.clear();
+        }
+        self.save(&data)
+    }
+
+    /// Eine Gruppe vor die Gruppe `before` oder ans Ende setzen.
+    pub fn move_group(&self, id: &str, before: Option<&str>) -> Result<(), String> {
+        let mut data = self.data.lock().unwrap();
+        let Some(at) = data.groups.iter().position(|g| g.id == id) else {
+            return Ok(());
+        };
+        let group = data.groups.remove(at);
+        let position = before.filter(|b| *b != id).and_then(|b| data.groups.iter().position(|g| g.id == b)).unwrap_or(data.groups.len());
+        data.groups.insert(position, group);
         self.save(&data)
     }
 
@@ -567,5 +672,111 @@ mod tests {
         f.store.play(&a.id).unwrap();
         let mut frame = vec![0.0; crate::audio::FRAME_SAMPLES];
         assert_eq!(f.board.mix_into(&mut frame), 0.0);
+    }
+
+    #[test]
+    fn gruppen_anlegen_umbenennen_zuklappen_und_loeschen() {
+        let f = Fixture::new("groups");
+        let a = f.store.add(&f.source("a.wav", 0.1)).unwrap();
+        let g = f.store.add_group("  Memes  ").unwrap();
+        assert_eq!(g.name, "Memes");
+        assert!(!f.store.add_group("").unwrap().name.is_empty()); // Standardname
+        f.store.rename_group(&g.id, "Meme-Ordner").unwrap();
+        f.store.rename_group(&g.id, "   ").unwrap(); // leer: der alte bleibt
+        f.store.set_collapsed(&g.id, true).unwrap();
+        f.store.move_sound(&a.id, &g.id, None).unwrap();
+        assert!(f.store.rename_group("nope", "x").is_err());
+        let again = Fixture::at(f.dir.clone()); // gespeichert
+        let state = again.store.state();
+        assert_eq!((state.groups[0].name.as_str(), state.groups[0].collapsed, state.sounds[0].group.as_str()), ("Meme-Ordner", true, g.id.as_str()));
+        std::mem::forget(again);
+        // Gruppe löschen: der Klang bleibt, oben ohne Gruppe
+        f.store.remove_group(&g.id).unwrap();
+        let state = f.store.state();
+        assert_eq!(state.groups.len(), 1);
+        assert_eq!((state.sounds.len(), state.sounds[0].group.as_str()), (1, ""));
+    }
+
+    #[test]
+    fn nicht_mehr_als_die_hoechstzahl_an_gruppen() {
+        let f = Fixture::new("manygroups");
+        for _ in 0..MAX_GROUPS {
+            f.store.add_group("g").unwrap();
+        }
+        assert!(f.store.add_group("g").is_err());
+    }
+
+    fn layout(f: &Fixture) -> Vec<String> {
+        f.store.state().sounds.iter().map(|s| format!("{}:{}", if s.group.is_empty() { "-" } else { &s.group }, s.name)).collect()
+    }
+
+    #[test]
+    fn klaenge_zwischen_gruppen_und_positionen_verschieben() {
+        let f = Fixture::new("move");
+        let ids: Vec<_> = ["a", "b", "c", "d"].iter().map(|n| f.store.add(&f.source(&format!("{n}.wav"), 0.1)).unwrap().id).collect();
+        let g = f.store.add_group("G").unwrap().id;
+        // ans Ende einer leeren Gruppe
+        f.store.move_sound(&ids[1], &g, None).unwrap();
+        assert_eq!(layout(&f), ["-:a", "-:c", "-:d", &format!("{g}:b")]);
+        // vor einen Klang der Gruppe
+        f.store.move_sound(&ids[3], &g, Some(&ids[1])).unwrap();
+        assert_eq!(layout(&f), ["-:a", "-:c", &format!("{g}:d"), &format!("{g}:b")]);
+        // ans Ende der Gruppe: hinter den letzten ihrer Klänge, nicht ans Ende der Liste
+        f.store.move_sound(&ids[0], &g, None).unwrap();
+        assert_eq!(layout(&f), ["-:c", &format!("{g}:d"), &format!("{g}:b"), &format!("{g}:a")]);
+        // zurück nach oben, vor einen Klang ohne Gruppe; „vor“ in einer anderen Gruppe zählt nicht
+        f.store.move_sound(&ids[1], "", Some(&ids[2])).unwrap();
+        assert_eq!(layout(&f), ["-:b", "-:c", &format!("{g}:d"), &format!("{g}:a")]);
+        f.store.move_sound(&ids[0], "", Some(&ids[3])).unwrap(); // d liegt in G, nicht oben: ans Ende der oberen Klänge
+        assert_eq!(layout(&f), ["-:b", "-:c", "-:a", &format!("{g}:d")]);
+        // vor sich selbst und unbekannte Ziele
+        f.store.move_sound(&ids[2], "", Some(&ids[2])).unwrap();
+        assert!(f.store.move_sound(&ids[2], "gibt-es-nicht", None).is_err());
+        f.store.move_sound("gibt-es-nicht", "", None).unwrap();
+        assert_eq!(f.store.state().sounds.len(), 4);
+    }
+
+    #[test]
+    fn verschieben_mit_den_pfeilen_bleibt_in_der_gruppe() {
+        let f = Fixture::new("shiftgroup");
+        let ids: Vec<_> = ["a", "b", "c", "d"].iter().map(|n| f.store.add(&f.source(&format!("{n}.wav"), 0.1)).unwrap().id).collect();
+        let g = f.store.add_group("G").unwrap().id;
+        f.store.move_sound(&ids[1], &g, None).unwrap();
+        f.store.move_sound(&ids[3], &g, None).unwrap(); // G: b, d; oben: a, c
+        f.store.shift(&ids[3], -1).unwrap();
+        assert_eq!(layout(&f), ["-:a", "-:c", &format!("{g}:d"), &format!("{g}:b")]);
+        f.store.shift(&ids[2], -1).unwrap(); // c vor a, nicht in die Gruppe
+        assert_eq!(layout(&f), ["-:c", "-:a", &format!("{g}:d"), &format!("{g}:b")]);
+        f.store.shift(&ids[2], 9).unwrap(); // ans Ende der eigenen Gruppe, nicht in G
+        assert_eq!(layout(&f), ["-:a", "-:c", &format!("{g}:d"), &format!("{g}:b")]);
+    }
+
+    #[test]
+    fn gruppen_umordnen() {
+        let f = Fixture::new("movegroup");
+        let ids: Vec<_> = ["x", "y", "z"].iter().map(|n| f.store.add_group(n).unwrap().id).collect();
+        let order = |f: &Fixture| f.store.state().groups.iter().map(|g| g.name.clone()).collect::<Vec<_>>();
+        f.store.move_group(&ids[2], Some(&ids[0])).unwrap();
+        assert_eq!(order(&f), ["z", "x", "y"]);
+        f.store.move_group(&ids[2], None).unwrap();
+        assert_eq!(order(&f), ["x", "y", "z"]);
+        f.store.move_group(&ids[0], Some(&ids[0])).unwrap(); // vor sich selbst: ans Ende
+        assert_eq!(order(&f), ["y", "z", "x"]);
+        f.store.move_group("nope", None).unwrap();
+    }
+
+    #[test]
+    fn alte_datei_ohne_gruppen_wird_gelesen() {
+        let f = Fixture::new("legacy");
+        std::fs::create_dir_all(f.dir.join("config")).unwrap();
+        std::fs::write(
+            f.dir.join("config/soundboard.json"),
+            r#"{"sounds":[{"id":"s1","name":"Alt","file":"s1.wav","shortcut":"","volume":1.0,"seconds":1.0}],"prefs":{"opacity":0.5}}"#,
+        )
+        .unwrap();
+        let again = Fixture::at(f.dir.clone());
+        let state = again.store.state();
+        assert_eq!((state.sounds[0].group.as_str(), state.groups.len(), state.prefs.opacity), ("", 0, 0.5));
+        std::mem::forget(again);
     }
 }

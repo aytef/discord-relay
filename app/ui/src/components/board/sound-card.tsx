@@ -1,4 +1,5 @@
 import { Pencil, TriangleAlert } from "lucide-react";
+import { useDrag } from "@/components/board/drag";
 import { t } from "@/i18n";
 import { prettyShortcut, type Sound } from "@/lib/board";
 import { cn } from "@/lib/utils";
@@ -8,9 +9,13 @@ export function SoundCard({ sound, progress, ready, error, onPlay, onEdit }: {
   sound: Sound; progress: number | null; ready: boolean; error?: string; onPlay: () => void; onEdit: () => void;
 }) {
   const playing = progress !== null;
+  const { active, begin, justDragged } = useDrag();
+  const lifted = active?.item.kind === "sound" && active.item.id === sound.id;
+  const mark = active?.indicator?.type === "card" && active.indicator.id === sound.id ? active.indicator.side : null;
   return (
-    <div className="group/card relative">
-      <button type="button" onClick={onPlay} onContextMenu={(e) => { e.preventDefault(); onEdit(); }}
+    <div className={cn("group/card relative", lifted && "opacity-40")} data-sound-id={sound.id} data-sound-group={sound.group}>
+      {mark && <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 z-10 w-0.5 rounded-full bg-primary", mark === "before" ? "-left-1" : "-right-1")} />}
+      <button type="button" onClick={() => { if (!justDragged()) onPlay(); }} onPointerDown={(e) => begin({ kind: "sound", id: sound.id }, sound.name, e)} onContextMenu={(e) => { e.preventDefault(); onEdit(); }}
         aria-label={`${sound.name}${sound.shortcut ? `, ${prettyShortcut(sound.shortcut)}` : ""}`}
         className={cn("relative flex h-full min-h-14 w-full cursor-pointer flex-col justify-between gap-1 overflow-hidden rounded-sm border bg-card px-2 py-1.5 text-left outline-none transition-colors",
           "hover:border-primary/60 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px", playing && "border-primary", !ready && "text-muted-foreground")}>

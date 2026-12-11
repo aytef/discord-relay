@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { t } from "@/i18n";
-import type { Sound } from "@/lib/board";
+import type { Group, Sound } from "@/lib/board";
 
 /** Name, Tastenkürzel und Lautstärke eines Klangs; ersetzt die Knöpfe, solange man bearbeitet. */
-export function SoundEditor({ sound, index, count, error, onSave, onRemove, onShift, onCancel }: {
-  sound: Sound; index: number; count: number; error?: string;
+export function SoundEditor({ sound, groups, index, count, error, onSave, onRemove, onShift, onMove, onCancel }: {
+  sound: Sound; groups: Group[]; index: number; count: number; error?: string; onMove: (group: string) => void;
   onSave: (name: string, shortcut: string, volume: number) => Promise<void>;
   onRemove: () => void; onShift: (delta: number) => void; onCancel: () => void;
 }) {
@@ -33,6 +33,16 @@ export function SoundEditor({ sound, index, count, error, onSave, onRemove, onSh
         <div className="flex items-center justify-between font-mono text-xs"><span className="text-primary">[{t("board.volume")}]</span><span className="text-muted-foreground">{Math.round(volume * 100)} %</span></div>
         <Slider label={t("board.volume")} min={0} max={2} step={0.05} value={volume} onValueChange={(v) => setVolume(v as number)} />
       </div>
+      {groups.length > 0 && (
+        <div className="space-y-1">
+          <label htmlFor="sound-group" className="font-mono text-xs text-primary">[{t("board.group")}]</label>
+          <select id="sound-group" value={sound.group} onChange={(e) => onMove(e.target.value)}
+            className="h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 dark:[&>option]:bg-popover">
+            <option value="">{t("board.noGroup")}</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button type="submit" size="sm" className="font-mono text-xs">{t("board.save")}</Button>
         <Button type="button" size="sm" variant="outline" className="font-mono text-xs" onClick={onCancel}>{t("board.cancel")}</Button>

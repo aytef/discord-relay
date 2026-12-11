@@ -78,7 +78,7 @@ pub fn open(app: &AppHandle, board: &Store) -> Result<(), String> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?view=soundboard".into()))
         .title("Soundboard")
         .inner_size(prefs.width, prefs.height)
-        .min_inner_size(260.0, 110.0)
+        .min_inner_size(300.0, 110.0)
         .decorations(false)
         .transparent(true)
         .shadow(false)

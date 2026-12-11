@@ -190,6 +190,30 @@ mod ui {
         board.shift(&id, delta)
     }
     #[tauri::command]
+    fn board_move_sound(board: Board, id: String, group: String, before: Option<String>) -> Result<(), String> {
+        board.move_sound(&id, &group, before.as_deref())
+    }
+    #[tauri::command]
+    fn board_group_add(board: Board, name: String) -> Result<relay_core::soundboard::Group, String> {
+        board.add_group(&name)
+    }
+    #[tauri::command]
+    fn board_group_rename(board: Board, id: String, name: String) -> Result<(), String> {
+        board.rename_group(&id, &name)
+    }
+    #[tauri::command]
+    fn board_group_collapse(board: Board, id: String, collapsed: bool) -> Result<(), String> {
+        board.set_collapsed(&id, collapsed)
+    }
+    #[tauri::command]
+    fn board_group_remove(board: Board, id: String) -> Result<(), String> {
+        board.remove_group(&id)
+    }
+    #[tauri::command]
+    fn board_group_move(board: Board, id: String, before: Option<String>) -> Result<(), String> {
+        board.move_group(&id, before.as_deref())
+    }
+    #[tauri::command]
     fn board_prefs(app: tauri::AppHandle, board: Board, patch: PrefsPatch) -> Result<(), String> {
         let result = board.set_prefs(patch);
         if let Ok(prefs) = &result {
@@ -290,6 +314,12 @@ mod ui {
                 board_update,
                 board_remove,
                 board_shift,
+                board_move_sound,
+                board_group_add,
+                board_group_rename,
+                board_group_collapse,
+                board_group_remove,
+                board_group_move,
                 board_prefs,
                 board_open,
                 window_minimize,

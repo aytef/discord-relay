@@ -179,5 +179,13 @@
   "board.opacity": "transparency",
   "board.opacityHint": "How opaque the window background is. At 0 only the buttons stay visible.",
   "board.masterVolume": "overall volume",
-  "board.stopShortcut": "shortcut: stop all"
+  "board.stopShortcut": "shortcut: stop all",
+  "board.addGroup": "New group",
+  "board.group": "group",
+  "board.noGroup": "none",
+  "board.groupEmpty": "Empty. Drag sounds here.",
+  "board.dropOut": "Drop here to take it out of its group.",
+  "board.renameGroup": "Rename group",
+  "board.removeGroup": "Remove group",
+  "board.removeGroupHint": "Remove group (its sounds stay)"
 }

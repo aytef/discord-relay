@@ -179,5 +179,13 @@
   "board.opacity": "transparenz",
   "board.opacityHint": "Wie deckend der Fensterhintergrund ist. Bei 0 bleiben nur die Knöpfe sichtbar.",
   "board.masterVolume": "gesamtlautstärke",
-  "board.stopShortcut": "tastenkürzel: alle stoppen"
+  "board.stopShortcut": "tastenkürzel: alle stoppen",
+  "board.addGroup": "Neue Gruppe",
+  "board.group": "gruppe",
+  "board.noGroup": "keine",
+  "board.groupEmpty": "Leer. Ziehe Sounds hierher.",
+  "board.dropOut": "Hier ablegen, um ihn aus der Gruppe zu nehmen.",
+  "board.renameGroup": "Gruppe umbenennen",
+  "board.removeGroup": "Gruppe entfernen",
+  "board.removeGroupHint": "Gruppe entfernen (die Sounds bleiben)"
 }
