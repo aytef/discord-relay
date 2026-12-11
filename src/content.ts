@@ -16,6 +16,7 @@ export type Copy = {
     pairText: string
   }
   support: { title: string; text: string; button: string; note: string }
+  legal: { title: string; items: string[] }
   status: { title: string; items: string[] }
   footer: { description: string; links: { label: string; href: string }[]; license: string }
   appAlt: string
@@ -105,6 +106,15 @@ export const COPY: Record<"en" | "de", Copy> = {
         "There is no Linux app: capturing one program's audio needs WASAPI (Windows) or Core Audio (macOS). The bot runs anywhere.",
       ],
     },
+    legal: {
+      title: "Legal notice",
+      items: [
+        "Everyone is responsible for the content they stream. The app and the bot only pass on the audio you choose; I do not provide, host, store or check any of it.",
+        "I expressly distance myself from using discord-audio-relay to play copyrighted material without the rights holder's permission. Do not use it for that.",
+        "Follow the laws that apply to you, the terms of the services whose audio you play, and Discord's Terms of Service and Community Guidelines.",
+        "The software is provided as is, without warranty (MIT license). This notice is not legal advice.",
+      ],
+    },
     footer: { description: "Play your computer's audio in Discord, through your own bot.", links: [], license: "MIT license" },
     appAlt: "The companion app playing a program into a voice channel",
   },
@@ -189,6 +199,15 @@ export const COPY: Record<"en" | "de", Copy> = {
         "Für den eigenen Gebrauch gebaut, unter Linux getestet (Bot, Kern, Oberfläche). Ziele sind Windows 11 und macOS ab 14.4.",
         "Noch nicht auf echtem Lauf geprüft: das durchsichtige Fenster, globale Kürzel über einem Spiel, Datei-Drop, Umbenennen des Bots bei Discord, der QR-Code durch eine Firewall.",
         "Es gibt keine Linux-App: den Ton eines einzelnen Programms abzugreifen braucht WASAPI (Windows) oder Core Audio (macOS). Der Bot läuft überall.",
+      ],
+    },
+    legal: {
+      title: "Rechtlicher Hinweis",
+      items: [
+        "Jeder ist für die Inhalte verantwortlich, die er streamt. App und Bot geben nur den Ton weiter, den du auswählst; ich stelle nichts davon bereit, speichere oder prüfe es.",
+        "Ich distanziere mich ausdrücklich davon, discord-audio-relay zum Abspielen urheberrechtlich geschützten Materials ohne Erlaubnis der Rechteinhaber zu benutzen. Bitte nutze es nicht dafür.",
+        "Beachte die für dich geltenden Gesetze, die Nutzungsbedingungen der Dienste, deren Ton du abspielst, sowie die Nutzungsbedingungen und Community-Richtlinien von Discord.",
+        "Die Software wird ohne Gewähr bereitgestellt, wie sie ist (MIT-Lizenz). Dieser Hinweis ist keine Rechtsberatung.",
       ],
     },
     footer: { description: "Den Ton deines Computers in Discord abspielen, über deinen eigenen Bot.", links: [], license: "MIT-Lizenz" },

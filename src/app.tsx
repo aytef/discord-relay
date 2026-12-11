@@ -207,6 +207,14 @@ export function App() {
           </ul>
         </Section>
 
+        <Section id="legal" title={c.legal.title}>
+          <ul className="max-w-3xl space-y-3 text-sm text-muted-foreground">
+            {c.legal.items.map((item) => (
+              <li key={item} className="border-l-2 pl-4">{item}</li>
+            ))}
+          </ul>
+        </Section>
+
         <Section id="support" title={c.support.title}>
           <div className="flex flex-col items-start gap-5 border p-6 sm:p-8">
             <p className="max-w-2xl text-lg">{c.support.text}</p>
@@ -225,6 +233,7 @@ export function App() {
           { label: "Releases", href: `${REPO}/releases` },
           { label: "README", href: `${REPO}#readme` },
           { label: "Ko-fi", href: KOFI },
+          { label: c.legal.title, href: "#legal" },
         ]}
         copyright={`${c.footer.license} · © aytef`}
       />
