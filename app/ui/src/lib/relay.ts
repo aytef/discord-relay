@@ -7,7 +7,11 @@ declare global {
       core: { invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T> };
       /** events and the file dialog: only the soundboard uses them */
       event?: { listen: <T>(name: string, handler: (event: { payload: T }) => void) => Promise<() => void> };
-      dialog?: { open: (options: Record<string, unknown>) => Promise<string | string[] | null> };
+      dialog?: {
+        open: (options: Record<string, unknown>) => Promise<string | string[] | null>;
+        save: (options: Record<string, unknown>) => Promise<string | null>;
+        ask: (message: string, options?: Record<string, unknown>) => Promise<boolean>;
+      };
     };
   }
 }

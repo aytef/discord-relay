@@ -600,6 +600,29 @@ impl Engine {
         self.file.save(&self.settings)
     }
 
+    /// Die Einstellungen, die in eine Sicherung gehören: nichts, was zu diesem Rechner, Konto oder Bot gehört
+    /// (Bot-Adresse, Kopplung, Discord-ID, gewähltes Programm).
+    pub fn backup_part(&self) -> serde_json::Value {
+        serde_json::json!({
+            "volume": self.settings.volume,
+            "bitrate": self.settings.bitrate,
+            "muteLocal": self.settings.mute_local,
+            "language": self.settings.language,
+        })
+    }
+
+    /// Einstellungen aus einer Sicherung übernehmen; was fehlt oder nicht passt, bleibt wie es ist.
+    /// Die Sprache setzt die Oberfläche selbst (sie kennt die Systemsprache).
+    pub fn restore_part(&mut self, part: &serde_json::Value) -> Result<(), String> {
+        let volume = part["volume"].as_f64().map_or(self.settings.volume, |v| v as f32);
+        let bitrate = part["bitrate"].as_u64().map_or(self.settings.bitrate, |v| v.min(u64::from(u32::MAX)) as u32);
+        self.set_audio(volume, bitrate)?;
+        if let Some(on) = part["muteLocal"].as_bool() {
+            self.set_mute_local(on)?;
+        }
+        Ok(())
+    }
+
     pub fn set_mute_local(&mut self, on: bool) -> Result<(), String> {
         self.mute_local.store(on, Ordering::Relaxed);
         self.settings.mute_local = on;

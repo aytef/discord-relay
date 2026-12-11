@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Copy, ExternalLink, Pipette } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, ExternalLink, Pipette, Upload } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { About } from "@/components/about";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { noLocalBot } from "@/components/pairing";
 import { LANGUAGES, t, tn, useLanguage, type Key } from "@/i18n";
-import type { About as AboutInfo, LocalBot, Mode } from "@/lib/relay";
+import { invoke, type About as AboutInfo, type LocalBot, type Mode } from "@/lib/relay";
 import { DEFAULT_ACCENT, PRESETS, accentColors, css } from "@/lib/accent";
 import { THEMES, useAccent, useTheme } from "@/lib/theme";
 import { VIEWS, useView } from "@/lib/view";
@@ -82,6 +82,71 @@ function Appearance() {
           </label></Tip>
         </div>
       </Group>
+    </div>
+  );
+}
+
+const BACKUP_FILTER = { extensions: ["relaybackup"] };
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Einstellungen und Soundboard (mit den Klängen) in eine Datei sichern oder aus ihr zurückholen. */
+function Backup() {
+  const { theme, setTheme } = useTheme();
+  const { accent, setAccent } = useAccent();
+  const { view, setView } = useView();
+  const { setting, choose } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const dialog = window.__TAURI__.dialog;
+
+  const run = async (job: () => Promise<string | null>) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const text = await job();
+      if (text !== null) setNote({ text, error: false });
+    } catch (e) {
+      setNote({ text: String(e), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportAll = () => run(async () => {
+    const path = await dialog?.save({ title: t("backup.exportTitle"), defaultPath: "relay.relaybackup", filters: [{ name: t("backup.fileType"), ...BACKUP_FILTER }] });
+    if (!path) return null;
+    await invoke("backup_export", { path, ui: { theme, accent, view, language: setting } });
+    return t("backup.exported");
+  });
+
+  const importAll = () => run(async () => {
+    const picked = await dialog?.open({ multiple: false, title: t("backup.importTitle"), filters: [{ name: t("backup.fileType"), ...BACKUP_FILTER }] });
+    const path = Array.isArray(picked) ? picked[0] : picked;
+    if (!path) return null;
+    if (!(await dialog?.ask(t("backup.confirm"), { title: t("backup.importTitle"), kind: "warning" }))) return null;
+    const got = await invoke<{ app: { ui?: { theme?: string; accent?: string | null; view?: string; language?: string } } | null; sounds: number | null; skipped: number }>("backup_import", { path });
+    const ui = got.app?.ui;
+    if (ui) {
+      if ((THEMES as string[]).includes(ui.theme ?? "")) setTheme(ui.theme as (typeof THEMES)[number]);
+      if (ui.accent === null || HEX.test(ui.accent ?? "")) setAccent(ui.accent ?? null);
+      if ((VIEWS as string[]).includes(ui.view ?? "")) setView(ui.view as (typeof VIEWS)[number]);
+      if (ui.language && (ui.language === "auto" || LANGUAGES.some((l) => l.code === ui.language))) choose(ui.language);
+    }
+    const parts = [got.app ? t("backup.settingsRestored") : "", got.sounds === null ? "" : tn("backup.soundsRestored", got.sounds)].filter(Boolean);
+    return parts.join(" · ") + (got.skipped ? ` · ${tn("backup.skipped", got.skipped)}` : "");
+  });
+
+  return (
+    <div className="space-y-5">
+      <Group label={t("backup.group")}>
+        <p className="text-xs text-muted-foreground">{t("backup.hint")}</p>
+        <div className="flex gap-2">
+          <Button id="backup-export" variant="outline" className="flex-1 font-mono text-xs" disabled={busy} onClick={() => void exportAll()}><Download />{t("backup.export")}</Button>
+          <Button id="backup-import" variant="outline" className="flex-1 font-mono text-xs" disabled={busy} onClick={() => void importAll()}><Upload />{t("backup.import")}</Button>
+        </div>
+        {note && <p id="backup-note" role="status" className={cn("text-xs break-words select-text", note.error ? "text-destructive" : "text-muted-foreground")}>{note.text}</p>}
+      </Group>
+      <p className="text-[11px] text-muted-foreground">{t("backup.excluded")}</p>
     </div>
   );
 }
@@ -192,10 +257,12 @@ export function Settings({ about, onRepository, localAvailable, paired, mode, on
         <TabsList className="flex-1">
           <TabsTrigger value="appearance" className="font-mono text-xs">{t("settings.tabAppearance")}</TabsTrigger>
           <TabsTrigger value="connection" className="font-mono text-xs">{t("settings.tabConnection")}</TabsTrigger>
+          <TabsTrigger value="backup" className="font-mono text-xs">{t("settings.tabBackup")}</TabsTrigger>
           <TabsTrigger value="info" className="font-mono text-xs">{t("settings.tabInfo")}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="appearance" className="px-4 py-3"><Appearance /></TabsContent>
+      <TabsContent value="backup" className="px-4 py-3"><Backup /></TabsContent>
       <TabsContent value="info" className="px-4 py-3"><About about={about} onRepository={onRepository} /></TabsContent>
       <TabsContent value="connection" className="px-4 py-3">
         <div className="space-y-3">

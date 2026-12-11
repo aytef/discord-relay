@@ -209,5 +209,21 @@
   "board.remoteAddress": "public address",
   "board.remoteAddressHint": "Optional. If you make the server reachable through a reverse proxy or VPN with HTTPS, enter that address here: the QR code then points to it.",
   "board.remoteNote": "The phone can play sounds and stop them, and sees names and groups; nothing else. The connection is not encrypted (plain HTTP): use it only in a network you trust, or put your own HTTPS in front. Windows may ask once to allow the app in the firewall.",
-  "board.remoteAdvanced": "advanced"
+  "board.remoteAdvanced": "advanced",
+  "settings.tabBackup": "backup",
+  "backup.group": "backup",
+  "backup.hint": "Saves your settings and the whole soundboard (sounds, folders, shortcuts) in one file, for a new PC or as a safety copy.",
+  "backup.export": "export",
+  "backup.import": "import",
+  "backup.exportTitle": "Save backup",
+  "backup.importTitle": "Restore backup",
+  "backup.fileType": "Relay backup",
+  "backup.confirm": "Restoring replaces all sounds and folders on the soundboard and the settings with those from the file. Continue?",
+  "backup.exported": "Backup saved.",
+  "backup.settingsRestored": "Settings restored.",
+  "backup.soundsRestored.one": "{n} sound restored.",
+  "backup.soundsRestored.other": "{n} sounds restored.",
+  "backup.skipped.one": "{n} sound skipped (file missing or not playable)",
+  "backup.skipped.other": "{n} sounds skipped (file missing or not playable)",
+  "backup.excluded": "Not included: the bot pairing, Discord token, the chosen program and the phone access code. They belong to this PC."
 }

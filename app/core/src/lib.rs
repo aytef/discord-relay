@@ -2,6 +2,7 @@
 //! Hier steckt alles, was sich ohne Windows testen lässt.
 pub mod apps;
 pub mod audio;
+pub mod backup;
 pub mod board;
 pub mod client;
 pub mod i18n;

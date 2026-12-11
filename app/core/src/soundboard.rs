@@ -154,6 +154,17 @@ pub struct PrefsPatch {
     pub stop_shortcut: Option<String>,
 }
 
+/// Was eine Sicherung beim Einspielen ergab.
+#[derive(Debug, Serialize)]
+pub struct Imported {
+    /// Die Einstellungen der App aus der Sicherung (die Oberfläche und die App wenden sie an)
+    pub app: Option<serde_json::Value>,
+    /// Anzahl der übernommenen Klänge; `None`: die Sicherung enthält kein Soundboard
+    pub sounds: Option<usize>,
+    /// Klänge, die nicht mitkamen (Datei fehlt oder nicht abspielbar)
+    pub skipped: usize,
+}
+
 pub struct Store {
     /// Gibt für ein Tastenkürzel eine Kennung, die für gleichbedeutende Schreibweisen gleich ist; `None`: ungültig.
     /// Das Betriebssystem-Teil (Tauri) liefert sie, der Kern kennt das Format nicht.
@@ -536,6 +547,144 @@ impl Store {
         Ok(data.prefs.clone())
     }
 
+    /// Das Soundboard samt Klangdateien in eine Sicherung schreiben; `app` sind die Einstellungen der App (kommen von dort).
+    /// Fensterlage und Handy-Zugang gehören dem Rechner und bleiben draußen.
+    pub fn export(&self, path: &Path, app: Option<serde_json::Value>) -> Result<(), String> {
+        let data = self.data.lock().unwrap().clone();
+        let sounds: Vec<&Sound> = data.sounds.iter().filter(|s| self.sounds_dir.join(&s.file).is_file()).collect();
+        let files: Vec<(String, PathBuf)> = sounds.iter().map(|s| (s.file.clone(), self.sounds_dir.join(&s.file))).collect();
+        let prefs = &data.prefs;
+        let mut manifest = serde_json::json!({
+            "board": {
+                "sounds": sounds,
+                "groups": data.groups,
+                "prefs": { "opacity": prefs.opacity, "volume": prefs.volume, "pinned": prefs.pinned, "locked": prefs.locked, "stopShortcut": prefs.stop_shortcut },
+            },
+        });
+        if let Some(app) = app {
+            manifest["app"] = app;
+        }
+        crate::backup::write(path, manifest, &files)
+    }
+
+    /// Eine Sicherung einspielen: die Klänge und Gruppen werden **ersetzt**. Was sich nicht abspielen lässt oder kein gültiges
+    /// Kürzel hat, kommt nicht mit (`skipped`). Schlägt etwas fehl, bleibt alles wie es war.
+    pub fn import(&self, path: &Path) -> Result<Imported, String> {
+        let dir = self.sounds_dir.with_file_name("sounds.import");
+        let _ = std::fs::remove_dir_all(&dir);
+        let result = self.import_from(path, &dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        result
+    }
+
+    fn import_from(&self, path: &Path, dir: &Path) -> Result<Imported, String> {
+        let manifest = crate::backup::read(path, dir)?;
+        let app = manifest.get("app").cloned();
+        let Some(board) = manifest.get("board") else {
+            return if app.is_some() { Ok(Imported { app, sounds: None, skipped: 0 }) } else { Err(t("backup.empty")) };
+        };
+        let mut sounds: Vec<Sound> = serde_json::from_value(board["sounds"].clone()).unwrap_or_default();
+        let mut groups: Vec<Group> = serde_json::from_value(board["groups"].clone()).unwrap_or_default();
+        let wanted = sounds.len();
+        // Gruppen: gültige, einmalige IDs
+        let mut seen = std::collections::HashSet::new();
+        groups.retain(|g| crate::backup::safe_name(&g.id) && seen.insert(g.id.clone()));
+        groups.truncate(MAX_GROUPS);
+        for g in &mut groups {
+            g.name = g.name.trim().chars().take(MAX_NAME).collect();
+        }
+        // Klänge: Datei muss da sein und sich dekodieren lassen
+        let mut ids = std::collections::HashSet::new();
+        let mut clips = HashMap::new();
+        sounds.retain_mut(|s| {
+            if !crate::backup::safe_name(&s.id) || !crate::backup::safe_name(&s.file) || !ids.insert(s.id.clone()) {
+                return false;
+            }
+            let Ok(clip) = decode_file(&dir.join(&s.file)) else { return false };
+            s.seconds = clip.seconds();
+            s.volume = if s.volume.is_finite() { s.volume.clamp(0.0, 2.0) } else { 1.0 };
+            let name: String = s.name.trim().chars().take(MAX_NAME).collect();
+            if !name.is_empty() {
+                s.name = name;
+            }
+            if !groups.iter().any(|g| g.id == s.group) {
+                s.group.clear();
+            }
+            clips.insert(s.id.clone(), clip);
+            true
+        });
+        sounds.truncate(MAX_SOUNDS);
+        clips.retain(|id, _| sounds.iter().any(|s| &s.id == id));
+        // Kürzel: gültig und nur einmal vergeben
+        let mut taken: Vec<String> = Vec::new();
+        let mut claim = |text: &str| -> String {
+            let Ok(text) = self.clean_shortcut(text) else { return String::new() };
+            if text.is_empty() || taken.iter().any(|t| self.same_shortcut(t, &text)) {
+                return String::new();
+            }
+            taken.push(text.clone());
+            text
+        };
+        for s in &mut sounds {
+            s.shortcut = claim(&s.shortcut);
+        }
+        let stop_shortcut = claim(board["prefs"]["stopShortcut"].as_str().unwrap_or(""));
+        let keep: std::collections::HashSet<&str> = sounds.iter().map(|s| s.file.as_str()).collect();
+        for entry in std::fs::read_dir(dir).map_err(|e| tf("backup.ioFailed", &[("error", &e.to_string())]))?.flatten() {
+            if !keep.contains(entry.file_name().to_string_lossy().as_ref()) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+
+        self.board.stop_all();
+        let mut data = self.data.lock().unwrap();
+        let previous = data.clone();
+        let p = &board["prefs"];
+        let num = |key: &str, min: f64, max: f64, fallback: f32| p[key].as_f64().filter(|v| v.is_finite()).map_or(fallback, |v| v.clamp(min, max) as f32);
+        data.prefs.opacity = num("opacity", 0.0, 1.0, data.prefs.opacity);
+        data.prefs.volume = num("volume", 0.0, 2.0, data.prefs.volume);
+        data.prefs.pinned = p["pinned"].as_bool().unwrap_or(data.prefs.pinned);
+        data.prefs.locked = p["locked"].as_bool().unwrap_or(data.prefs.locked);
+        data.prefs.stop_shortcut = stop_shortcut;
+        let count = sounds.len();
+        data.sounds = sounds;
+        data.groups = groups;
+        // die alten Klangdateien beiseite, die neuen an ihre Stelle; scheitert etwas, kommt alles zurück
+        let old = self.sounds_dir.with_file_name("sounds.old");
+        let _ = std::fs::remove_dir_all(&old);
+        let had_old = self.sounds_dir.exists();
+        let swapped = (|| -> Result<(), String> {
+            let fail = |e: std::io::Error| tf("backup.ioFailed", &[("error", &e.to_string())]);
+            if had_old {
+                std::fs::rename(&self.sounds_dir, &old).map_err(fail)?;
+            }
+            if let Err(e) = std::fs::rename(dir, &self.sounds_dir) {
+                if had_old {
+                    let _ = std::fs::rename(&old, &self.sounds_dir);
+                }
+                return Err(fail(e));
+            }
+            Ok(())
+        })();
+        let saved = swapped.and_then(|()| {
+            self.save(&data).inspect_err(|_| {
+                let _ = std::fs::rename(&self.sounds_dir, dir);
+                if had_old {
+                    let _ = std::fs::rename(&old, &self.sounds_dir);
+                }
+            })
+        });
+        if let Err(e) = saved {
+            *data = previous;
+            return Err(e);
+        }
+        self.board.set_master(data.prefs.volume);
+        drop(data);
+        let _ = std::fs::remove_dir_all(&old);
+        *self.clips.lock().unwrap() = clips;
+        Ok(Imported { app, sounds: Some(count), skipped: wanted.saturating_sub(count) })
+    }
+
     /// Fensterlage merken (ohne gleich zu schreiben: das passiert beim Verstecken und Beenden)
     pub fn remember_position(&self, x: i32, y: i32) {
         let mut data = self.data.lock().unwrap();
@@ -878,5 +1027,95 @@ pub(crate) mod tests {
         let state = again.store.state();
         assert_eq!((state.sounds[0].group.as_str(), state.groups.len(), state.prefs.opacity), ("", 0, 0.5));
         std::mem::forget(again);
+    }
+
+    fn add(f: &Fixture, name: &str) -> Sound {
+        f.store.add(&f.source(name, 0.2)).unwrap()
+    }
+
+    #[test]
+    fn export_and_import_replace_the_board() {
+        let a = Fixture::new("exp-a");
+        let horn = add(&a, "Air Horn.wav");
+        let clap = add(&a, "Clap.wav");
+        let g = a.store.add_group("Memes").unwrap();
+        a.store.move_sound(&horn.id, &g.id, None).unwrap();
+        a.store.update(&horn.id, "Horn", "Ctrl+Shift+KeyA", 1.5).unwrap();
+        a.store.set_prefs(PrefsPatch { opacity: Some(0.4), stop_shortcut: Some("Ctrl+KeyS".into()), pinned: Some(true), ..Default::default() }).unwrap();
+        a.store.set_remote(true, 9000, "").unwrap();
+        let file = a.dir.join("save.relaybackup");
+        a.store.export(&file, Some(serde_json::json!({ "volume": 0.7 }))).unwrap();
+
+        let b = Fixture::new("exp-b");
+        let old = add(&b, "Old.wav");
+        let got = b.store.import(&file).unwrap();
+        assert_eq!(got.sounds, Some(2));
+        assert_eq!(got.skipped, 0);
+        assert_eq!(got.app.unwrap()["volume"], 0.7);
+        let state = b.store.state();
+        assert_eq!(state.sounds.len(), 2); // ersetzt, nicht ergänzt
+        assert!(state.sounds.iter().all(|s| s.id != old.id));
+        let horn2 = state.sounds.iter().find(|s| s.id == horn.id).unwrap();
+        assert_eq!((horn2.name.as_str(), horn2.shortcut.as_str(), horn2.group.as_str(), horn2.volume), ("Horn", "Ctrl+Shift+KeyA", g.id.as_str(), 1.5));
+        assert_eq!(state.groups.len(), 1);
+        assert_eq!(state.prefs.stop_shortcut, "Ctrl+KeyS");
+        assert!(state.prefs.pinned && (state.prefs.opacity - 0.4).abs() < 1e-6);
+        assert!(!state.remote.enabled, "Handy-Zugang gehört dem Rechner");
+        // Dateien liegen da, der alte Klang ist weg, nichts bleibt liegen
+        assert!(b.dir.join("config/sounds").join(&horn.file).is_file() && b.dir.join("config/sounds").join(&clap.file).is_file());
+        assert!(!b.dir.join("config/sounds").join(&old.file).exists());
+        assert!(!b.dir.join("config/sounds.import").exists() && !b.dir.join("config/sounds.old").exists());
+        // überlebt einen Neustart
+        let again = Fixture::at(b.dir.clone());
+        assert_eq!(again.store.state().sounds.len(), 2);
+    }
+
+    #[test]
+    fn import_of_a_broken_file_changes_nothing() {
+        let a = Fixture::new("imp-bad");
+        let keep = add(&a, "Keep.wav");
+        std::fs::write(a.dir.join("x.relaybackup"), b"nope").unwrap();
+        assert!(a.store.import(&a.dir.join("x.relaybackup")).is_err());
+        assert!(a.store.import(&a.dir.join("fehlt.relaybackup")).is_err());
+        assert_eq!(a.store.state().sounds.len(), 1);
+        assert!(a.dir.join("config/sounds").join(&keep.file).is_file());
+    }
+
+    #[test]
+    fn import_skips_unplayable_sounds_and_clashing_shortcuts() {
+        let a = Fixture::new("imp-skip");
+        let s1 = add(&a, "One.wav");
+        let s2 = add(&a, "Two.wav");
+        a.store.update(&s1.id, "One", "Ctrl+KeyA", 1.0).unwrap();
+        let file = a.dir.join("s.relaybackup");
+        a.store.export(&file, None).unwrap();
+        // Kürzel doppelt und eine Datei kaputt: von Hand die Beschreibung ändern
+        let dir = a.dir.join("raw");
+        let mut manifest = crate::backup::read(&file, &dir).unwrap();
+        manifest["board"]["sounds"][1]["shortcut"] = serde_json::json!("ctrl+keya");
+        manifest["board"]["sounds"].as_array_mut().unwrap().push(serde_json::json!({ "id": "bad", "name": "Bad", "file": "bad.wav", "volume": 1.0, "seconds": 1.0 }));
+        std::fs::write(dir.join("bad.wav"), b"kein Ton").unwrap();
+        let files: Vec<(String, std::path::PathBuf)> = vec![(s1.file.clone(), dir.join(&s1.file)), (s2.file.clone(), dir.join(&s2.file)), ("bad.wav".into(), dir.join("bad.wav"))];
+        crate::backup::write(&file, manifest, &files).unwrap();
+        let b = Fixture::new("imp-skip-b");
+        let got = b.store.import(&file).unwrap();
+        assert_eq!((got.sounds, got.skipped), (Some(2), 1));
+        let state = b.store.state();
+        assert_eq!(state.sounds[0].shortcut, "Ctrl+KeyA");
+        assert_eq!(state.sounds[1].shortcut, "", "dasselbe Kürzel nur einmal");
+    }
+
+    #[test]
+    fn import_without_board_part_only_hands_back_the_app_settings() {
+        let a = Fixture::new("imp-app");
+        let keep = add(&a, "Keep.wav");
+        let file = a.dir.join("app.relaybackup");
+        crate::backup::write(&file, serde_json::json!({ "app": { "bitrate": 96 } }), &[]).unwrap();
+        let got = a.store.import(&file).unwrap();
+        assert_eq!((got.sounds, got.app.unwrap()["bitrate"].as_u64()), (None, Some(96)));
+        assert_eq!(a.store.state().sounds.len(), 1);
+        assert!(a.dir.join("config/sounds").join(&keep.file).is_file());
+        crate::backup::write(&file, serde_json::json!({}), &[]).unwrap();
+        assert!(a.store.import(&file).is_err());
     }
 }

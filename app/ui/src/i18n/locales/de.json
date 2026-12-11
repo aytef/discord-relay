@@ -209,5 +209,21 @@
   "board.remoteAddress": "öffentliche adresse",
   "board.remoteAddressHint": "Optional. Machst du den Server über einen Reverse Proxy oder ein VPN mit HTTPS erreichbar, trage diese Adresse hier ein: der QR-Code zeigt dann darauf.",
   "board.remoteNote": "Das Handy kann Sounds abspielen und stoppen und sieht Namen und Gruppen, sonst nichts. Die Verbindung ist nicht verschlüsselt (schlichtes HTTP): nutze sie nur in einem Netz, dem du vertraust, oder schalte dein eigenes HTTPS davor. Windows fragt einmal, ob die App durch die Firewall darf.",
-  "board.remoteAdvanced": "erweitert"
+  "board.remoteAdvanced": "erweitert",
+  "settings.tabBackup": "sicherung",
+  "backup.group": "sicherung",
+  "backup.hint": "Speichert deine Einstellungen und das ganze Soundboard (Klänge, Ordner, Tastenkürzel) in einer Datei, für einen neuen PC oder als Sicherheitskopie.",
+  "backup.export": "exportieren",
+  "backup.import": "importieren",
+  "backup.exportTitle": "Sicherung speichern",
+  "backup.importTitle": "Sicherung einspielen",
+  "backup.fileType": "Relay-Sicherung",
+  "backup.confirm": "Beim Einspielen werden alle Klänge und Ordner des Soundboards und die Einstellungen durch die aus der Datei ersetzt. Fortfahren?",
+  "backup.exported": "Sicherung gespeichert.",
+  "backup.settingsRestored": "Einstellungen übernommen.",
+  "backup.soundsRestored.one": "{n} Klang übernommen.",
+  "backup.soundsRestored.other": "{n} Klänge übernommen.",
+  "backup.skipped.one": "{n} Klang übersprungen (Datei fehlt oder nicht abspielbar)",
+  "backup.skipped.other": "{n} Klänge übersprungen (Datei fehlt oder nicht abspielbar)",
+  "backup.excluded": "Nicht enthalten: die Kopplung mit dem Bot, der Discord-Token, das gewählte Programm und der Zugangscode fürs Handy. Sie gehören zu diesem PC."
 }

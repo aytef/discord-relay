@@ -226,6 +226,10 @@ The slider icon → **Control from a phone** starts a small web server in the lo
 - Like the sounds on the PC, the page needs the transmission to be running ("Start" on the PC) and says so.
 - The server lives in the app core (`app/core/src/remote.rs`, with the page in `remote_page.html`).
 
+#### Backup (export and import)
+
+Settings → **backup** writes your settings and the whole soundboard (sounds, groups, shortcuts, window look) into one `.relaybackup` file, and restores them from it, for example on a new PC. Importing **replaces** the sounds and groups (after a confirmation); a sound that cannot be played or a shortcut that is invalid or used twice is skipped, and the dialog says how many. If anything fails, nothing is changed. **Not included** because it belongs to the PC or is secret: the bot pairing, the Discord token, the chosen program, window position and the phone access code. The format and its checks are in `app/core/src/backup.rs` (file names in the file may not leave the sounds folder).
+
 Latency: the bot buffers about 120 ms against network jitter (at most 500 ms, then old data is dropped); network and Discord come on top.
 
 ## Languages
@@ -362,7 +366,7 @@ Verified in Discord with the Go bot: slash commands, embeds, user management, st
 Verified on Windows: "muted here", including volume and sound in the channel and the restore of the old volume.
 
 **Not yet verified on a real Windows or macOS run** (they depend on the system): the see-through soundboard window, resizing it at its borders, pinning it on top of a game, global shortcuts while another program has the focus,
-dropping files from Explorer, the window fitting its content, changing the bot's name at Discord, and scanning the QR code with a phone through the firewall. The macOS capture
+dropping files from Explorer, the save/open dialogs of the backup, the window fitting its content, changing the bot's name at Discord, and scanning the QR code with a phone through the firewall. The macOS capture
 and soundboard code is written alongside the Windows code but was not compiled.
 
 ## Support

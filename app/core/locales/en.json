@@ -77,5 +77,10 @@
   "remote.noAccess": "No access. Scan the QR code in the soundboard on the PC again.",
   "remote.offline": "The PC cannot be reached.",
   "board.badPort": "The port must be between 1024 and 65535.",
-  "board.badUrl": "The public address must start with http:// or https:// and contain no spaces."
+  "board.badUrl": "The public address must start with http:// or https:// and contain no spaces.",
+  "backup.ioFailed": "Backup file problem: {error}",
+  "backup.notBackup": "This is not a backup of this app.",
+  "backup.corrupt": "The backup file is damaged or incomplete.",
+  "backup.tooNew": "The backup comes from a newer version of the app.",
+  "backup.empty": "The backup contains nothing to restore."
 }

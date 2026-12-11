@@ -37,7 +37,7 @@ mod tray;
 mod ui {
     use crate::engine::{Engine, Snapshot};
     use crate::settings::{Mode, Selection, SettingsFile};
-    use relay_core::soundboard::{BoardState, PrefsPatch, Store as Soundboard};
+    use relay_core::soundboard::{BoardState, Imported, PrefsPatch, Store as Soundboard};
     use relay_core::apps::App;
     use serde::Serialize;
     use std::path::Path;
@@ -246,6 +246,33 @@ mod ui {
         crate::soundboard::apply_shortcuts(&board, &app);
         result.map(|_| ())
     }
+    /// Einstellungen und Soundboard in eine Sicherungsdatei schreiben.
+    #[tauri::command]
+    async fn backup_export(engine: Shared<'_>, board: Board<'_>, path: String, ui: serde_json::Value) -> Result<(), String> {
+        let mut part = engine.lock().unwrap().backup_part();
+        // Design, Akzent und Ansicht liegen in der Oberfläche; sie reicht sie an und bekommt sie beim Einspielen zurück
+        part["ui"] = ui;
+        let board = board.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || board.export(Path::new(&path), Some(part)))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    /// Eine Sicherung einspielen (ersetzt die Klänge). Die Antwort enthält die Einstellungen; die Sprache setzt die Oberfläche.
+    #[tauri::command]
+    async fn backup_import(app: tauri::AppHandle, engine: Shared<'_>, board: Board<'_>, path: String) -> Result<Imported, String> {
+        let store = board.inner().clone();
+        let got = tauri::async_runtime::spawn_blocking(move || store.import(Path::new(&path)))
+            .await
+            .map_err(|e| e.to_string())??;
+        if got.sounds.is_some() {
+            crate::soundboard::apply_window(&app, &board.prefs());
+            crate::soundboard::apply_shortcuts(&board, &app);
+        }
+        if let Some(part) = &got.app {
+            engine.lock().unwrap().restore_part(part)?;
+        }
+        Ok(got)
+    }
     /// Muss `async` sein: ein Fenster anlegen darf unter Windows nicht im Hauptthread geschehen, in dem synchrone Befehle laufen
     /// (der Hauptthread wartete auf sich selbst, die ganze App fror ein).
     #[tauri::command]
@@ -393,6 +420,8 @@ mod ui {
                 board_group_move,
                 board_prefs,
                 board_open,
+                backup_export,
+                backup_import,
                 window_fit,
                 window_fit_end,
                 window_minimize,

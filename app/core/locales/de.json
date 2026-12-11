@@ -77,5 +77,10 @@
   "remote.noAccess": "Kein Zugang. Scanne den QR-Code im Soundboard am PC erneut.",
   "remote.offline": "Der PC ist nicht erreichbar.",
   "board.badPort": "Der Port muss zwischen 1024 und 65535 liegen.",
-  "board.badUrl": "Die öffentliche Adresse muss mit http:// oder https:// beginnen und darf keine Leerzeichen enthalten."
+  "board.badUrl": "Die öffentliche Adresse muss mit http:// oder https:// beginnen und darf keine Leerzeichen enthalten.",
+  "backup.ioFailed": "Problem mit der Sicherungsdatei: {error}",
+  "backup.notBackup": "Das ist keine Sicherung dieser App.",
+  "backup.corrupt": "Die Sicherungsdatei ist beschädigt oder unvollständig.",
+  "backup.tooNew": "Die Sicherung stammt aus einer neueren Version der App.",
+  "backup.empty": "Die Sicherung enthält nichts zum Wiederherstellen."
 }
