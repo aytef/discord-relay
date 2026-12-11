@@ -104,7 +104,7 @@ export const COPY: Record<"en" | "de", Copy> = {
       title: "Honest status",
       items: [
         "Built for personal use, tested on Linux (bot, core, interface). Windows 11 and macOS 14.4 or later are the targets.",
-        "Not yet verified on a real run: the see-through window, global shortcuts over a game, file drops, changing the bot's name at Discord, the QR code through a firewall.",
+        "Tried on Windows and working: the see-through soundboard window, global shortcuts, file drops, renaming the bot at Discord and the phone QR code. The macOS code is written but not yet compiled or tested.",
         "There is no Linux app: capturing one program's audio needs WASAPI (Windows) or Core Audio (macOS). The bot runs anywhere.",
       ],
     },
@@ -199,7 +199,7 @@ export const COPY: Record<"en" | "de", Copy> = {
       title: "Ehrlicher Stand",
       items: [
         "Für den eigenen Gebrauch gebaut, unter Linux getestet (Bot, Kern, Oberfläche). Ziele sind Windows 11 und macOS ab 14.4.",
-        "Noch nicht auf echtem Lauf geprüft: das durchsichtige Fenster, globale Kürzel über einem Spiel, Datei-Drop, Umbenennen des Bots bei Discord, der QR-Code durch eine Firewall.",
+        "Unter Windows ausprobiert und funktioniert: das durchsichtige Soundboard-Fenster, globale Kürzel, Datei-Drop, Umbenennen des Bots bei Discord und der QR-Code fürs Handy. Der macOS-Code ist geschrieben, aber noch nicht gebaut oder getestet.",
         "Es gibt keine Linux-App: den Ton eines einzelnen Programms abzugreifen braucht WASAPI (Windows) oder Core Audio (macOS). Der Bot läuft überall.",
       ],
     },
