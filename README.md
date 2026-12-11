@@ -370,8 +370,9 @@ the soundboard window, drag and drop, tooltips, settings and the remote panel in
 Verified in Discord with the Go bot: slash commands, embeds, user management, status display, playback from the app, following across channel and server changes.
 Verified on Windows: "muted here", including volume and sound in the channel and the restore of the old volume.
 
-**Not yet verified on a real Windows or macOS run** (they depend on the system): the see-through soundboard window, resizing it at its borders, pinning it on top of a game, global shortcuts while another program has the focus,
-dropping files from Explorer, the save/open dialogs of the backup, the window fitting its content, changing the bot's name at Discord, and scanning the QR code with a phone through the firewall. The macOS capture
+Verified on Windows (tried by the author): the see-through soundboard window, pinning, global shortcuts, dropping files, changing the bot's name at Discord and the phone QR code.
+
+**Not yet verified on a real Windows or macOS run:** the save/open dialogs of the backup and the window fitting its content. The macOS capture
 and soundboard code is written alongside the Windows code but was not compiled.
 
 ## Support
